@@ -103,7 +103,15 @@ if(!task.control&&db.auto&&independent(rec)&&(!last||free)&&sig(rec)===sig({...r
 if(free){
  run.i=0
  run.suggestion=more
- return next(Boolean(task.audio))
+ const audio=Boolean(task.audio)
+ if(skip)return next(audio)
+ const solution=manual()?'<p class="big">'+(t===4?g.h:g.a.join(' · '))+'</p>':
+   t===6?grid(true):g.kind==='table'?g.b.map((x,i)=>'<div class="big">'+x+' → '+g.a[i]+'</div>').join(''):tiles(g.a)
+ const result=rec.ok?'<h2>✓ Верно!</h2><div class="big">🐾</div>':
+   '<h2>Посмотрим вместе</h2>'+panel('<b>Правильный ответ</b>'+solution)
+ view('<div class="center" role="status">'+result+'</div>')
+ later(()=>next(audio),rec.ok?1.4:Math.max(3,g.a.length*.7))
+ return
 }
 view('<div class="center"><h2>'+s+'</h2>'+(!skip&&!task.control&&!rec.ok&&!manual()?panel('<small>Посмотрим вместе</small>'+ (t===6?grid(true):g.kind==='table'?g.b.map((x,i)=>x+' → '+g.a[i]).join('　'):tiles(g.a))):'')+stack(more+btn('На главную','home()'))+'</div>')}
 function adapt(d){db.prefs[t].n+=d;normalize(t);save();if(run.type==="daily"){run.prefs[t]=clone(db.prefs[t]);next()}else begin([t])}
@@ -161,9 +169,11 @@ for(let x of data.log){if(!Number.isInteger(x.pos)&&!x.skip||!Number.isInteger(x
 if(data.daily&&(!Number.isInteger(data.daily.i)||data.daily.i<0||data.daily.i>=data.daily.ids.length))throw Error()
 if(data.daily?.task){let r=data.daily,t=r.ids[r.i];r.task={...r.task,t,p:r.prefs[t],hint:0,replays:1,seed:Number(r.task.seed)}}
 if(!confirm('Добавить записи без дублей и восстановить настройки, наборы и план из копии?'))return
-for(let k of ['log','notes'])data[k]=[...new Map([...db[k],...data[k]].map(x=>[x.date,x])).values()].sort((a,b)=>a.date.localeCompare(b.date))
+for(let k of ['log','notes'])data[k]=[...new Map([...db[k],...data[k]].map(x=>[JSON.stringify([x.date,x.session,x.seed,x.text]),x])).values()].sort((a,b)=>a.date.localeCompare(b.date))
 localStorage.setItem(key,JSON.stringify(data));db=data;home()}catch{alert('Файл не удалось восстановить. Проверьте копию и свободное место.')}}
 voice();home()
+
+
 
 
 
