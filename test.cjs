@@ -18,6 +18,9 @@ for(let i=0;i<16;i++){
  if(i===13)assert.equal(solutions(z.o,z.b,z.h),1)
  }
  begin([i]);if(manual())adult(2);else{ans=g.a.slice();finish(false)}
+ assert.equal(t,i);assert.equal(run.i,0);assert.equal(run.task,task)
+ assert(main.innerHTML.includes('На главную'));assert(!main.innerHTML.includes('Ещё задание'))
+ if(i<7)assert(task.started)
  selected=i;stats();settings();control()
 }
 assert.equal(score({a:[1,2,3]},[1,3,2]).pos,1)
@@ -29,3 +32,4 @@ let reload=vm.createContext({...ctx,document:ctx.document})
 vm.runInContext(src+';assert.equal(db.log.length,18);resume();assert.equal(run.i,2);db=fresh()',reload)
 reload.file=blob
 vm.runInContext('restore(file).then(()=>{assert.equal(db.log.length,18);download(true);console.log("OK")})',reload)
+
