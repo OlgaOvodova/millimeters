@@ -42,6 +42,18 @@ assert.equal(score({a:[1,2,3]},[1,3,2]).pos,1)
 assert.equal(score({a:[1,1,2]},[1,2,2]).hit,2)
 for(let k of [3,6,8])assert.equal(trend(range(10).map(i=>({ok:i<k,t:0}))),k===3?-1:k===6?0:1)
 for(let solo of [true,false]){
+ const seen=new Set()
+ let prior=[]
+ for(let day=1;day<=366;day++){
+  const ids=dailyIds(solo,new Date(2028,0,day))
+  assert.deepEqual(ids,dailyIds(solo,new Date(2028,0,day,23,59)))
+  assert.equal(ids.length,18);assert.equal(new Set(ids).size,4)
+  for(const [a,b] of [[0,5],[5,10],[10,14],[14,18]])assert(ids.slice(a,b).every(x=>x===ids[a]))
+  assert(ids.every(x=>Number.isInteger(x)&&titles[x]&&(!solo||x===0||x>=5)))
+  assert(ids.some(x=>!prior.includes(x)));prior=ids
+  ids.forEach(x=>seen.add(x))
+ }
+ assert.equal(seen.size,solo?12:16)
  plan(solo)
  for(let i=0;i<18;i++){
   task.startedAt=Date.now();finish(false)
@@ -56,6 +68,7 @@ let reload=vm.createContext({...ctx,document:ctx.document})
 vm.runInContext(src+';assert.equal(db.log.length,18);resume();assert.equal(run.i,2);db=fresh()',reload)
 reload.file=blob
 vm.runInContext('restore(file).then(()=>{assert.equal(db.log.length,18);download(true);console.log("OK")})',reload)
+
 
 
 

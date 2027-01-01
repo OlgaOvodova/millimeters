@@ -1,3 +1,13 @@
+// Local calendar date, independent of DST and the time a session starts.
+function dailyIds(solo,date=new Date()){
+ const day=Date.UTC(date.getFullYear(),date.getMonth(),date.getDate())/86400000
+ const cycle=(ids,index)=>ids[((index%ids.length)+ids.length)%ids.length]
+ const visual=[0,5,6],logic=[7,9,14,10,8,11,15,12,13]
+ const blocks=solo
+   ? [cycle(visual,day),cycle(visual,day+1),cycle(logic,day+4),cycle(logic,day)]
+   : [cycle(visual,day),cycle([1,4],day),cycle([2,3,3,2],day),cycle(logic,day)]
+ return blocks.flatMap((id,i)=>Array(i<2?5:4).fill(id))
+}
 const titles='Запомни картинки|Запомни слова|Повтори жесты|Выполни инструкцию|Собери слово|Что изменилось?|Запомни клетки|Кого не хватает?|Раздай по одному|Продолжи узор|Найди все|По образцу|Заполни окошко|Метод исключения|Что было сначала?|Как поступить?'.split('|')
 const pics=Array.from('🐶🐱🐭🐹🐰🦊🐻🐼🐨🐯🦁🐮🐷🐸🐵🐔🐧🐦🦆🦉🐴🐝🐌🐞🐢🐍🐙🐬🐘🦒🍏🍐🍊🍋🍌🍉🍇🍓🍒🥝🍅🥕🌽🍄🍞🧀🥚🍦🍩🍰👕👖👗👑👒👟🧤🧦🧸🪁🎈🎲🧩🚗🚌🚜🚲🚂🚁🚀🚢⏰📺📷🔑🔨💡🪑🛁🚪🧹🧽🏀🏈🎾🏓🥊🎿🎒📚📏📎📌🖌🖍📓')
 const words=[
@@ -54,6 +64,7 @@ function score(g,answer){
  if(['grid','set'].includes(g.kind))pos=hit
  return {hit,pos,ok:pos===g.a.length&&!extra.length,missing:rest,extra}
 }
+
 
 
 

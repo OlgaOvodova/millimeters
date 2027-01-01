@@ -10,12 +10,18 @@ const icons='🍓 👂 👋 🐕 💬 🦊 🟩 🐴 🎁 🔷 🔎 🪄 🧩 �
 function menu(labels,actions,images){return '<div class="stack menu">'+labels.map((x,i)=>btn('<i>'+images[i]+'</i>'+x,actions[i])).join('')+'</div>'}
 function home(){view('<div class="hero">'+dog+'<h1>Занятие<br>на сегодня</h1><small>Около 10 минут</small><br>'+btn('Начать →','daily()','primary')+'</div>'+(db.daily?primary('Продолжить занятие · '+(db.daily.i+1)+' из '+db.daily.ids.length,'resume()'):'')+menu(['Тренировка памяти','Логические задачи','Контрольное занятие','Мои результаты','Настройки'],['catalog(0)','catalog(7)','control()','stats()','settings()'],['🧠','🧩','📋','📊','⚙️'])+'<div class="center"><a href="guide.html">Памятка для взрослого</a></div>','')}
 function catalog(start){let ids=range(start?9:7).map(i=>start+i);view('<h2>'+(start?'Логические задачи':'Тренировка памяти')+'</h2>'+menu(ids.map(i=>titles[i]),ids.map(i=>'begin(['+i+'])'),ids.map(i=>icons[i])))}
-function daily(){view('<h2>Как будем заниматься?</h2>'+stack((db.daily?primary('Продолжить с места остановки','resume()'):'')+btn('🐶 Вместе со взрослым','plan(false)')+btn('🐴 Самостоятельно','plan(true)'))+'<p>Можно остановиться в любой момент.</p>')}
-const random=n=>Math.floor(Math.random()*n)
+function daily(){view('<h2>Как будем заниматься?</h2>'+stack((db.daily?primary('Продолжить с места остановки','resume()'):'')+btn('🐶 Вместе со взрослым','plan(false)')+btn('🐴 Самостоятельно','plan(true)'))+'<p>Сегодня 4 блока по 4–5 заданий. Можно остановиться в любой момент.</p>')}
+function progressLabel(){
+ const {ids,i}=run
+ if(run.type!=='daily')return 'Задание '+(i+1)+' из '+ids.length
+ let start=i,end=i+1
+ while(start>0&&ids[start-1]===ids[i])start--
+ while(end<ids.length&&ids[end]===ids[i])end++
+ if(end-start<4)return 'Задание '+(i+1)+' из '+ids.length
+ return 'Блок '+(1+ids.slice(1,start+1).filter((x,j)=>x!==ids[j]).length)+' из 4 · Задание '+(i-start+1)+' из '+(end-start)
+}
 function plan(solo){if(db.daily&&!confirm('Заменить текущий план? Выполненные задания останутся в истории.'))return
-let ids=[],pool=solo?[0,5,6]:[0,1,2,6,3,4,5],offset=random(pool.length)
-for(let i=0;i<16;i++){ids.push(pool[(i+offset)%pool.length]);if(i===5||i===12)ids.push(7+random(9))}
-begin(ids,'daily')}
+begin(dailyIds(solo),'daily')}
 function begin(ids,type='free',prefs=db.prefs){run={ids,type,prefs:clone(prefs),i:0,id:Date.now()};next()}
 function resume(){run=db.daily;if(run.task){task=run.task;task.interrupted=!!task.started||task.t>=7;openTask()}else next()}
 function checkpoint(){if(run.type==='daily'){db.daily=run;save()}}
@@ -34,7 +40,7 @@ function directions(){
  'Запомни закрашенные клетки. Потом нажми на те же клетки.'
  ][t]
 }
-function page(s,guide=t<7){view((run.type==='free'?'':'<small>Задание '+(run.i+1)+' из '+run.ids.length+'</small><progress value="'+run.i+'" max="'+run.ids.length+'"></progress>')+'<h2>'+titles[t]+'</h2>'+(guide?'<div class="directions">'+directions()+'</div>':'')+'<div class="center">'+s+'</div><div class="row">'+btn('Пропустить задание','finish(true)','plain')+btn('Заметка','note()','plain')+'</div>'+(run.suggestion||''), 'home()',run.type==='daily'?'Пауза':run.type==='free'?'На главную':'Завершить')}
+function page(s,guide=t<7){view((run.type==='free'?'':'<small>'+progressLabel()+'</small><progress value="'+run.i+'" max="'+run.ids.length+'"></progress>')+'<h2>'+titles[t]+'</h2>'+(guide?'<div class="directions">'+directions()+'</div>':'')+'<div class="center">'+s+'</div><div class="row">'+btn('Пропустить задание','finish(true)','plain')+btn('Заметка','note()','plain')+'</div>'+(run.suggestion||''), 'home()',run.type==='daily'?'Пауза':run.type==='free'?'На главную':'Завершить')}
 function note(){let s=prompt('Устала, отвлекалась, не поняла условие, хорошо сосредоточена…',task.note);if(s!==null){task.note=s;checkpoint()}}
 function voice(){return window.speechSynthesis?.getVoices().find(v=>v.localService&&/^ru/i.test(v.lang))}
 function say(s,end=()=>{},fail=()=>{}){let v=voice(),id=epoch;if(!v)return fail();let u=new SpeechSynthesisUtterance(s);u.voice=v;u.lang='ru-RU';u.rate=.88;u.onend=()=>{if(id===epoch)end()};u.onerror=()=>{if(id===epoch)fail()};speechSynthesis.speak(u)}
@@ -110,7 +116,7 @@ rec.prize=earnsPrize(run,db.log,rec)
 db.log.push(rec);run.i++;delete run.task;if(run.type==='daily'&&run.i===run.ids.length)delete db.daily;else checkpoint();save()
 let free=run.type==='free',last=run.i===run.ids.length
 let s=skip?'Пропущено':task.control?'Ответ записан':rec.ok?'Отлично! 🐾':'Спасибо за старание!'
-let more=free?'':rec.prize?'':primary(last?'Завершить занятие':'Дальше →','next()')
+let more=free?'':rec.prize?'':primary(last?'Завершить занятие':run.type==='daily'&&run.ids[run.i]!==t?'Дальше · '+titles[run.ids[run.i]]+' →':'Дальше →','next()')
 if(!task.control&&db.auto&&independent(rec)&&(!last||free)&&sig(rec)===sig({...rec,p:db.prefs[t]})){let d=trend(db.log.filter(x=>x.t===t&&!x.control&&sig(x)===sig(rec)));let [lo,hi]=limits(t,p);if(d&&p.n+d>=lo&&p.n+d<=hi)more+=btn('Для взрослого · '+(d>0?'усложнить':'упростить')+' до '+(p.n+d),'adapt('+d+')')}
 if(free){
  run.i=0
@@ -184,6 +190,7 @@ if(!confirm('Добавить записи без дублей и восстан
 for(let k of ['log','notes'])data[k]=[...new Map([...db[k],...data[k]].map(x=>[JSON.stringify([x.date,x.session,x.seed,x.text]),x])).values()].sort((a,b)=>a.date.localeCompare(b.date))
 localStorage.setItem(key,JSON.stringify(data));db=data;home()}catch{alert('Файл не удалось восстановить. Проверьте копию и свободное место.')}}
 voice();home()
+
 
 
 
