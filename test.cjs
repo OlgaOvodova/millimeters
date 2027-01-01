@@ -62,12 +62,50 @@ for(let solo of [true,false]){
  }
  assert(!db.daily);assert(db.log.at(-1).prize);db.log.splice(-18)
 }
+// Exercise the actual daily menu, including a reload during and between tasks.
+for(const solo of [true,false]){
+ home();daily();plan(solo)
+ for(let i=0;i<18;i++){
+  const first=i===0||run.ids[i-1]!==t
+  assert.equal(task.following,!first)
+  if(t<7){
+   assert.equal(main.innerHTML.includes('class="directions"'),first)
+   if(first)present(false)
+   assert(task.started)
+   if(manual())grade();else answer()
+  }
+  if(!first){
+   home();db=JSON.parse(localStorage.getItem(key));resume()
+   assert(task.following);assert(!main.innerHTML.includes('class="directions"'))
+   if(t<7)assert(task.started)
+   if(t<14)assert(!promptText())
+   else assert(promptText())
+  }
+  if(manual())adult(2);else{ans=g.a.slice();finish(false)}
+  if(i<17){
+   assert(main.innerHTML.includes('onclick="next()"'))
+   if(i===1){home();db=JSON.parse(localStorage.getItem(key));resume()}else next()
+  }
+ }
+ assert(!db.daily);db.log.splice(-18)
+}
+for(let id=0;id<16;id++){
+ begin([id,id],'daily')
+ if(id<7)present(false)
+ finish(true);next()
+ assert(task.following)
+ assert(!main.innerHTML.includes('class="directions"'))
+ if(id<7)assert(task.started)
+ if(id<14)assert(!promptText())
+ else assert(promptText())
+ db.log.pop();delete db.daily
+}
 for(const mode of ['daily','free','control']){
  begin(mode==='free'?[6]:[6,6,0],mode)
  assert(main.innerHTML.includes('Запомни закрашенные клетки'))
  present(false);ans=g.a.slice();finish(false)
  if(mode==='free')timer.fn();else next()
- assert(task.started&&task.gridPractice)
+ assert(task.started&&task.following)
  assert(!main.innerHTML.includes('Начать')&&!main.innerHTML.includes('Запомни закрашенные клетки'))
  answer();assert(!main.innerHTML.includes('Закрась клетки'))
  if(mode!=='control'){replay();assert(task.started&&!main.innerHTML.includes('Начать'))}
@@ -80,6 +118,8 @@ let reload=vm.createContext({...ctx,document:ctx.document})
 vm.runInContext(src+';assert.equal(db.log.length,18);resume();assert.equal(run.i,2);db=fresh()',reload)
 reload.file=blob
 vm.runInContext('restore(file).then(()=>{assert.equal(db.log.length,18);download(true);console.log("OK")})',reload)
+
+
 
 
 
