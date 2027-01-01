@@ -6,6 +6,15 @@ vm.runInContext(src,ctx)
 vm.runInContext(`
 console.log(unique(words.flat()).length,pics.length)
 assert(unique(words.flat()).length>=200)
+const dailyPlan={type:'daily',id:123,i:17,ids:range(18).map(i=>i%7)}
+const series=range(17).map(i=>({session:123,t:i%7,startedAt:1000+5000*i,ok:false,hint:2,replays:1}))
+const finalTask={session:123,t:3,ok:false,date:new Date(1000+1199999).toISOString()}
+assert(earnsPrize(dailyPlan,series,finalTask))
+assert(!earnsPrize(dailyPlan,series,{...finalTask,date:new Date(1000+1200000).toISOString()}))
+assert(!earnsPrize(dailyPlan,series,{...finalTask,skip:true}))
+assert(!earnsPrize(dailyPlan,series.slice(1),finalTask))
+for(let type of ['free','control'])assert(!earnsPrize({...dailyPlan,type},series,finalTask))
+for(let change of [{session:456},{skip:true}])assert(!earnsPrize(dailyPlan,series.map((x,i)=>i===8?{...x,...change}:x),finalTask))
 let timer;setTimeout=(fn,ms)=>{timer={fn,ms}}
 for(let i=0;i<16;i++){
  let v=defaults(i);let [l,u]=limits(i,v)
@@ -32,12 +41,24 @@ begin([0],'control');finish(false);assert(main.innerHTML.includes('Ответ з
 assert.equal(score({a:[1,2,3]},[1,3,2]).pos,1)
 assert.equal(score({a:[1,1,2]},[1,2,2]).hit,2)
 for(let k of [3,6,8])assert.equal(trend(range(10).map(i=>({ok:i<k,t:0}))),k===3?-1:k===6?0:1)
+for(let solo of [true,false]){
+ plan(solo)
+ for(let i=0;i<18;i++){
+  task.startedAt=Date.now();finish(false)
+  assert.equal(main.innerHTML.includes('Получи приз!'),i===17)
+  if(i<17)next()
+ }
+ assert(!db.daily);assert(db.log.at(-1).prize);db.log.splice(-18)
+}
 plan(true);finish(true);next();replay();ans=g.a.slice();finish(false);assert(!independent(db.log.at(-1)));assert(db.log.at(-2).skip);download(false)
 `,ctx)
 let reload=vm.createContext({...ctx,document:ctx.document})
 vm.runInContext(src+';assert.equal(db.log.length,18);resume();assert.equal(run.i,2);db=fresh()',reload)
 reload.file=blob
 vm.runInContext('restore(file).then(()=>{assert.equal(db.log.length,18);download(true);console.log("OK")})',reload)
+
+
+
 
 
 

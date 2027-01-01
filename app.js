@@ -22,7 +22,7 @@ function checkpoint(){if(run.type==='daily'){db.daily=run;save()}}
 function next(autoAudio){if(run.i>=run.ids.length){if(run.type==='daily'){delete db.daily;save()}view('<h2>Занятие завершено!</h2><p class="big">🐶 🐾</p>'+primary('На главную','home()'));return}
 let id=run.ids[run.i];task=run.task={t:id,p:run.prefs[id],seed:crypto.getRandomValues(new Uint32Array(1))[0],control:run.type==='control',session:run.id,replays:0,hint:0,note:''};let previous=db.log.filter(x=>x.t===id&&x.control===task.control).slice(-3).map(x=>JSON.stringify([x.g.a,x.g.b]));for(let j=0;j<20;j++){let z=generate(id,task.p,task.seed);if(!previous.includes(JSON.stringify([z.a,z.b])))break;task.seed=crypto.getRandomValues(new Uint32Array(1))[0]}checkpoint();openTask(autoAudio)}
 const manual=()=>t>=1&&t<=4
-function openTask(autoAudio){({t,p}=task);g=generate(t,p,task.seed);ans=[];marks={};if(t>=7){answer();if(db.voice&&voice())say(g.q)}else if(autoAudio!==undefined)present(autoAudio);else ready()}
+function openTask(autoAudio){({t,p}=task);g=generate(t,p,task.seed);ans=[];marks={};if(t>=7){task.startedAt??=Date.now();checkpoint();answer();if(db.voice&&voice())say(g.q)}else if(autoAudio!==undefined)present(autoAudio);else ready()}
 function directions(){
  return [
  'Запомни картинки. Потом нажми на них в том же порядке.',
@@ -41,7 +41,7 @@ function say(s,end=()=>{},fail=()=>{}){let v=voice(),id=epoch;if(!v)return fail(
 function ready(){
 page('<div style="font-size:70px">'+icons[t]+'</div>'+stack(manual()?'<small>Вместе со взрослым</small>'+(t!==2&&db.voice&&voice()?primary('▶ Озвучить','present(true)'):'')+btn(t===2?'Взрослый показывает':'Взрослый читает','present(false)')+'<small>'+(t===4&&p.mode?'Покажите слоги ребёнку.':t===3?'Поверните экран к себе. Прочитайте команды по очереди, затем нажмите «Всё прочитано».':'Поверните экран к себе. После показа дождитесь приглашения.')+'</small>':primary('Начать','present(false)')))}
 function later(f,sec){let id=epoch;setTimeout(()=>{if(id===epoch)f()},sec*1000)}
-function present(audio){task.audio=audio;task.started=true;checkpoint();let seq=t===5?g.b:g.a
+function present(audio){task.startedAt??=Date.now();task.audio=audio;task.started=true;checkpoint();let seq=t===5?g.b:g.a
 function wait(){let done=manual()?grade:answer;if(!p.delay)return done();page('<h3>Подожди немного…</h3>');later(done,p.delay)}
 if(t===3&&!audio){
  page('<small>Только для взрослого · читайте по порядку</small><ol class="commands">'+seq.map(x=>'<li>'+x+'</li>').join('')+'</ol>'+primary('Всё прочитано','endReading()'))
@@ -93,12 +93,24 @@ page(html)}
 const independent=x=>!x.skip&&!x.hint&&!x.replays&&!x.interrupted&&!(x.t===4&&x.p.mode===3)
 const sig=x=>JSON.stringify([x.p,!!x.audio])
 function trend(list){let a=list.filter(independent).slice(-10);if(a.length<10)return 0;let k=a.filter(x=>x.ok).length;return k>=db.up?1:k<=db.down?-1:0}
+function earnsPrize(plan,history,record){
+ if(plan.type!=='daily'||plan.ids.length!==18||plan.i!==17)return false
+ const series=[...history.slice(-17),record]
+ const end=Date.parse(record.date)
+ const start=series[0].startedAt??plan.id
+ return series.length===18&&end>=start&&end-start<20*60*1000&&
+   series.every((x,i)=>x.session===plan.id&&x.t===plan.ids[i]&&!x.skip&&!x.control)
+}
+function prizeCard(){
+ return '<section class="prize" role="status"><div class="prize-art" aria-hidden="true">🎁</div><h2>Получи приз!</h2></section>'
+}
 function finish(skip,adultScore){
 let rec={...task,date:new Date().toISOString(),g,answer:clone(ans),skip,...(skip?{}:adultScore||score(g,ans))}
+rec.prize=earnsPrize(run,db.log,rec)
 db.log.push(rec);run.i++;delete run.task;if(run.type==='daily'&&run.i===run.ids.length)delete db.daily;else checkpoint();save()
 let free=run.type==='free',last=run.i===run.ids.length
 let s=skip?'Пропущено':task.control?'Ответ записан':rec.ok?'Отлично! 🐾':'Спасибо за старание!'
-let more=free?'':primary(last?'Завершить занятие':'Дальше →','next()')
+let more=free?'':rec.prize?'':primary(last?'Завершить занятие':'Дальше →','next()')
 if(!task.control&&db.auto&&independent(rec)&&(!last||free)&&sig(rec)===sig({...rec,p:db.prefs[t]})){let d=trend(db.log.filter(x=>x.t===t&&!x.control&&sig(x)===sig(rec)));let [lo,hi]=limits(t,p);if(d&&p.n+d>=lo&&p.n+d<=hi)more+=btn('Для взрослого · '+(d>0?'усложнить':'упростить')+' до '+(p.n+d),'adapt('+d+')')}
 if(free){
  run.i=0
@@ -113,7 +125,7 @@ if(free){
  later(()=>next(audio),rec.ok?1.4:Math.max(3,g.a.length*.7))
  return
 }
-view('<div class="center"><h2>'+s+'</h2>'+(!skip&&!task.control&&!rec.ok&&!manual()?panel('<small>Посмотрим вместе</small>'+ (t===6?grid(true):g.kind==='table'?g.b.map((x,i)=>x+' → '+g.a[i]).join('　'):tiles(g.a))):'')+stack(more+btn('На главную','home()'))+'</div>')}
+view('<div class="center">'+(rec.prize?prizeCard():'')+'<h2>'+s+'</h2>'+(!skip&&!task.control&&!rec.ok&&!manual()?panel('<small>Посмотрим вместе</small>'+ (t===6?grid(true):g.kind==='table'?g.b.map((x,i)=>x+' → '+g.a[i]).join('　'):tiles(g.a))):'')+stack(rec.prize?primary('На главную','home()'):more+btn('На главную','home()'))+'</div>',rec.prize?'':'home()')}
 function adapt(d){db.prefs[t].n+=d;normalize(t);save();if(run.type==="daily"){run.prefs[t]=clone(db.prefs[t]);next()}else begin([t])}
 function limits(i,v){return [[1,10],[1,10],[1,v.repeat?8:Math.min(8,v.pool)],[1,6],[2,4],[2,8],[1,grids[v.grid].reduce((x,y)=>x*y)],[2,4],[2,4],[1,6],[1,5],[1,4],[2,3],[2,4],[3,3],[2,4]][i]}
 function normalize(i){let v=db.prefs[i],[l,u]=limits(i,v);v.n=Math.max(l,Math.min(u,v.n));v.changes=Math.min(v.changes,v.mode===3?Math.floor(v.n/2):v.mode===0?v.n-1:v.n)}
@@ -172,6 +184,9 @@ if(!confirm('Добавить записи без дублей и восстан
 for(let k of ['log','notes'])data[k]=[...new Map([...db[k],...data[k]].map(x=>[JSON.stringify([x.date,x.session,x.seed,x.text]),x])).values()].sort((a,b)=>a.date.localeCompare(b.date))
 localStorage.setItem(key,JSON.stringify(data));db=data;home()}catch{alert('Файл не удалось восстановить. Проверьте копию и свободное место.')}}
 voice();home()
+
+
+
 
 
 
