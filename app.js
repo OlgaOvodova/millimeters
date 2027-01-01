@@ -23,27 +23,43 @@ function next(){if(run.i>=run.ids.length){if(run.type==='daily'){delete db.daily
 let id=run.ids[run.i];task=run.task={t:id,p:run.prefs[id],seed:crypto.getRandomValues(new Uint32Array(1))[0],control:run.type==='control',session:run.id,replays:0,hint:0,note:''};let previous=db.log.filter(x=>x.t===id&&x.control===task.control).slice(-3).map(x=>JSON.stringify([x.g.a,x.g.b]));for(let j=0;j<20;j++){let z=generate(id,task.p,task.seed);if(!previous.includes(JSON.stringify([z.a,z.b])))break;task.seed=crypto.getRandomValues(new Uint32Array(1))[0]}checkpoint();openTask()}
 const manual=()=>t>=1&&t<=4
 function openTask(){({t,p}=task);g=generate(t,p,task.seed);ans=[];marks={};if(t>=7){answer();if(db.voice&&voice())say(g.q)}else ready()}
-function page(s){view((run.type==='free'?'':'<small>Задание '+(run.i+1)+' из '+run.ids.length+'</small><progress value="'+run.i+'" max="'+run.ids.length+'"></progress>')+'<h2>'+titles[t]+'</h2><div class="center">'+s+'</div><div class="row">'+btn('Пропустить задание','finish(true)','plain')+btn('Заметка','note()','plain')+'</div>', 'home()',run.type==='daily'?'Пауза':'Завершить')}
+function directions(){
+ return [
+ 'Запомни картинки. Потом нажми на них в том же порядке.',
+ 'Дослушай все слова. Потом повтори их по порядку.',
+ 'Посмотри все движения. Потом повтори их по порядку.',
+ 'Сначала дослушай все команды. Потом выполни их по порядку.',
+ (p.mode?'Посмотри на слоги.':'Послушай слоги.')+' Потом назови слово целиком.',
+ ['Запомни картинки. Потом выбери, что исчезло.','Запомни картинки. Потом выбери, что появилось.','Запомни картинки. Потом выбери новые вместо заменённых.','Запомни, где что стоит. Потом выбери картинки, которые поменялись местами.'][p.mode],
+ 'Запомни закрашенные клетки. Потом нажми на те же клетки.'
+ ][t]
+}
+function page(s,guide=t<7){view((run.type==='free'?'':'<small>Задание '+(run.i+1)+' из '+run.ids.length+'</small><progress value="'+run.i+'" max="'+run.ids.length+'"></progress>')+'<h2>'+titles[t]+'</h2>'+(guide?'<div class="directions">'+directions()+'</div>':'')+'<div class="center">'+s+'</div><div class="row">'+btn('Пропустить задание','finish(true)','plain')+btn('Заметка','note()','plain')+'</div>', 'home()',run.type==='daily'?'Пауза':'Завершить')}
 function note(){let s=prompt('Устала, отвлекалась, не поняла условие, хорошо сосредоточена…',task.note);if(s!==null){task.note=s;checkpoint()}}
 function voice(){return window.speechSynthesis?.getVoices().find(v=>v.localService&&/^ru/i.test(v.lang))}
 function say(s,end=()=>{},fail=()=>{}){let v=voice(),id=epoch;if(!v)return fail();let u=new SpeechSynthesisUtterance(s);u.voice=v;u.lang='ru-RU';u.rate=.88;u.onend=()=>{if(id===epoch)end()};u.onerror=()=>{if(id===epoch)fail()};speechSynthesis.speak(u)}
-function ready(){let msg=['Запомни картинки по порядку','Послушай и повтори слова','Посмотри и повтори движения','Дослушай и выполни всё по порядку','Соедини слоги в слово','Запомни, что где лежит','Запомни закрашенные клетки'][t]
-page('<div style="font-size:70px">'+icons[t]+'</div><h3>'+msg+'</h3>'+stack(manual()?'<small>Вместе со взрослым</small>'+(t!==2&&db.voice&&voice()?primary('▶ Озвучить','present(true)'):'')+btn(t===2?'Взрослый показывает':'Взрослый читает','present(false)')+'<small>При чтении и показе жестов поверните экран к себе. После показа дождитесь приглашения.</small>':primary('Начать','present(false)')))}
+function ready(){
+page('<div style="font-size:70px">'+icons[t]+'</div>'+stack(manual()?'<small>Вместе со взрослым</small>'+(t!==2&&db.voice&&voice()?primary('▶ Озвучить','present(true)'):'')+btn(t===2?'Взрослый показывает':'Взрослый читает','present(false)')+'<small>'+(t===4&&p.mode?'Покажите слоги ребёнку.':t===3?'Поверните экран к себе. Прочитайте команды по очереди, затем нажмите «Всё прочитано».':'Поверните экран к себе. После показа дождитесь приглашения.')+'</small>':primary('Начать','present(false)')))}
 function later(f,sec){let id=epoch;setTimeout(()=>{if(id===epoch)f()},sec*1000)}
 function present(audio){task.audio=audio;task.started=true;checkpoint();let seq=t===5?g.b:g.a
-function wait(){page('<h2>•••</h2>');later(manual()?grade:answer,p.delay)}
+function wait(){let done=manual()?grade:answer;if(!p.delay)return done();page('<h3>Подожди немного…</h3>');later(done,p.delay)}
+if(t===3&&!audio){
+ page('<small>Только для взрослого · читайте по порядку</small><ol class="commands">'+seq.map(x=>'<li>'+x+'</li>').join('')+'</ol>'+primary('Всё прочитано','endReading()'))
+ return
+}
 if(t===4&&p.mode===3&&!audio){page('<div class="big panel">'+seq.join(' · ')+'</div>');later(wait,seq.length*(.95+p.gap));return}
 if(t===6||t===5||t===0&&!p.mode){page(t===6?grid(true):'<div class="showcase">'+tiles(seq)+'</div>');later(wait,p.show);return}
 let i=0
 function step(){let x=seq[i],s=t===0?'<div class="showcase">'+tiles([x])+'</div>':t===4&&p.mode===3?seq.join(' · '):t===4&&p.mode===1?seq.slice(0,i+1).join(' · '):audio&&(t!==4||!p.mode)?'👂':x
 page('<div class="big panel">'+s+'</div>'+(!audio&&manual()?'<small>Для взрослого · '+(i+1)+' / '+seq.length+'</small>':'')+(audio?stack(btn('Перейти к чтению взрослым','fallback()')):''))
-function advance(){i++;if(i===seq.length){if(t===1&&p.twice&&!task.control&&!task.replays){task.replays++;checkpoint();i=0;later(step,p.gap)}else wait()}else{if(t===4&&p.mode===2||t===0)page('<h2>•••</h2>');later(step,p.gap)}}
+function advance(){i++;if(i===seq.length){if(t===1&&p.twice&&!task.control&&!task.replays){task.replays++;checkpoint();i=0;later(step,p.gap)}else wait()}else{if(t===4&&p.mode===2||t===0)page('<div class="interval"></div>');later(step,p.gap)}}
 if(audio)say(x,advance,fallback);else later(advance,t===0?p.show:t===2?p.show:t===3?Math.max(1.7,x.length/12):.95)}
 step()}
+function endReading(){if(!p.delay)return grade();page('<h3>Подожди немного…</h3>');later(grade,p.delay)}
 function fallback(){task.replays++;present(false)}
 function replay(){task.replays++;checkpoint();openTask()}
 function again(){return task.control?'':btn('Показать ещё раз','replay()','plain')}
-function grade(){page('<h3>'+(t===3?'Теперь выполни':'Теперь повтори')+'</h3>'+btn('Оценить ответ','evaluateAdult()','primary')+stack(again()))}
+function grade(){page('<h3>'+['','Теперь повтори слова','Теперь повтори движения','Теперь выполни команды','Назови слово целиком'][t]+'</h3>'+btn('Оценить ответ','evaluateAdult()','primary')+stack(again()))}
 function evaluateAdult(){page(panel((g.h||g.a.join(' · ')))+stack(primary('Всё правильно','adult(2)')+btn('Частично правильно','partial()')+btn('Ничего не вспомнила','adult(0)')+btn('Было повторное объяснение','task.replays++;checkpoint();this.disabled=true;this.textContent=\'Отмечено\'')))}
 function partial(){page(g.a.map((x,i)=>'<label>'+x+'<select id="a'+i+'">'+options(['—','Вспомнила','На месте'],0)+'</select></label>').join('')+stack(primary('Сохранить','adult()')))}
 function adult(v){ans=g.a.map((_,i)=>v??+document.getElementById('a'+i).value);finish(false,{hit:ans.filter(Boolean).length,pos:ans.filter(x=>x===2).length,ok:ans.every(x=>x===2)})}
@@ -52,7 +68,10 @@ const tile=x=>'<span class="tile">'+face(x)+'</span>',tiles=a=>'<div class="tile
 function grid(show){return '<div class="grid" style="grid-template-columns:repeat('+grids[p.grid][1]+',1fr)">'+g.o.map(i=>btn((show?g.a:ans).includes(i)?'●':'',show?'void 0':'choose('+i+')','cell '+((show?g.a:ans).includes(i)?'sel':''))).join('')+'</div>'}
 function table(){return '<div class="grid" style="grid-template-columns:repeat('+(p.n+1)+',1fr)"><span></span>'+g.o.map(x=>'<span class="cell">'+x+'</span>').join('')+g.b.map((x,i)=>'<span class="cell">'+x+'</span>'+g.o.map((y,j)=>btn(ans[i]===y?'✓':marks[i+'-'+j]?'×':'','mark('+i+','+j+')','cell '+(ans[i]===y?'sel':''))).join('')).join('')+'</div>'}
 function mark(i,j){let k=i+'-'+j,y=g.o[j];if(ans[i]===y){ans[i]=null;marks[k]=true}else if(marks[k])delete marks[k];else{ans=Array.from(ans,x=>x===y?null:x);ans[i]=y}answer()}
-function choose(i){let x=g.o[i],k=ans.indexOf(x);if(task.cross){marks[i]=!marks[i]}else if(g.kind!=='order'&&k>=0)ans.splice(k,1);else if(g.kind!=='order'||ans.length<g.a.length){ans.push(x);delete marks[i]}else if(g.a.length===1)ans=[x];answer()}
+function choose(i){let x=g.o[i],k=ans.indexOf(x);
+if(t===0&&(!p.repeat&&k>=0)){ans.splice(k,1);answer();return}
+if(t===0&&ans.length===g.a.length){ans[ans.length-1]=x;answer();return}
+if(task.cross){marks[i]=!marks[i]}else if(g.kind!=='order'&&k>=0)ans.splice(k,1);else if(g.kind!=='order'||ans.length<g.a.length){ans.push(x);delete marks[i]}else if(g.a.length===1)ans=[x];answer()}
 function hint(){task.hint=Math.min(3,task.hint+1);checkpoint();answer();if(task.hint===1&&db.voice)say(g.q)}
 function answer(){
 let {a,b,o,q,h,kind}=g,tab=kind==='table',html='<h3>'+q+'</h3>'
@@ -64,11 +83,12 @@ if(task.hint===3)html+='<div class="big">💡 '+(tab?b[0]+' → ':'')+face(a[0])
 if(kind==='grid')html+=grid(false)
 else if(tab)html+=table()
 else{
-if(kind==='order'&&a.length>1)html+='<div class="tiles">'+a.map((_,i)=>btn(ans[i]??'·','ans.splice('+i+',1);answer()','tile slot')).join('')+'</div>'
+if(t===0)html+='<small>Нажми на картинку в ответе, чтобы убрать её.</small>'
+if(kind==='order'&&(a.length>1||t===0))html+='<div class="tiles">'+a.map((_,i)=>btn(ans[i]??'·','ans.splice('+i+',1);answer()','tile slot')).join('')+'</div>'
 html+='<div class="tiles">'+o.map((x,i)=>btn(marks[i]?'<s>'+face(x)+'</s>':face(x),'choose('+i+')','tile '+(ans.includes(x)?'on':''))).join('')+'</div>'
 if(t>=7)html+=btn(task.cross?'✓ Выбирать':'× Вычёркивать','task.cross=!task.cross;answer()',task.cross?'sel':'plain')
 }
-html+=stack(primary('Готово','finish(false)')+btn('Очистить','ans=[];marks={};answer()','plain')+(t<7?again():!task.control&&task.hint<3?btn('💡 Подсказка '+(task.hint+1)+' из 3','hint()'):''))
+html+=stack((t<7&&!ans.length?'<button disabled class="wide">Готово</button>':primary('Готово','finish(false)'))+btn('Очистить','ans=[];marks={};answer()','plain')+(t<7?again():!task.control&&task.hint<3?btn('💡 Подсказка '+(task.hint+1)+' из 3','hint()'):''))
 page(html)}
 const independent=x=>!x.skip&&!x.hint&&!x.replays&&!x.interrupted&&!(x.t===4&&x.p.mode===3)
 const sig=x=>JSON.stringify([x.p,!!x.audio])
@@ -139,5 +159,6 @@ if(!confirm('Добавить записи без дублей и восстан
 for(let k of ['log','notes'])data[k]=[...new Map([...db[k],...data[k]].map(x=>[x.date,x])).values()].sort((a,b)=>a.date.localeCompare(b.date))
 localStorage.setItem(key,JSON.stringify(data));db=data;home()}catch{alert('Файл не удалось восстановить. Проверьте копию и свободное место.')}}
 voice();home()
+
 
 
