@@ -17,12 +17,12 @@ let ids=[],pool=solo?[0,5,6]:[0,1,2,6,3,4,5],offset=random(pool.length)
 for(let i=0;i<16;i++){ids.push(pool[(i+offset)%pool.length]);if(i===5||i===12)ids.push(7+random(9))}
 begin(ids,'daily')}
 function begin(ids,type='free',prefs=db.prefs){run={ids,type,prefs:clone(prefs),i:0,id:Date.now()};next()}
-function resume(){run=db.daily;if(run.task){task=run.task;task.interrupted=true;openTask()}else next()}
+function resume(){run=db.daily;if(run.task){task=run.task;task.interrupted=!!task.started||task.t>=7;openTask()}else next()}
 function checkpoint(){if(run.type==='daily'){db.daily=run;save()}}
 function next(){if(run.i>=run.ids.length){if(run.type==='daily'){delete db.daily;save()}view('<h2>Занятие завершено!</h2><p class="big">🐶 🐾</p>'+primary('На главную','home()'));return}
-let id=run.ids[run.i];task=run.task={t:id,p:run.prefs[id],seed:crypto.getRandomValues(new Uint32Array(1))[0],control:run.type==='control',session:run.id,replays:0,hint:0,note:''};checkpoint();openTask()}
+let id=run.ids[run.i];task=run.task={t:id,p:run.prefs[id],seed:crypto.getRandomValues(new Uint32Array(1))[0],control:run.type==='control',session:run.id,replays:0,hint:0,note:''};let previous=db.log.filter(x=>x.t===id&&x.control===task.control).slice(-3).map(x=>JSON.stringify([x.g.a,x.g.b]));for(let j=0;j<20;j++){let z=generate(id,task.p,task.seed);if(!previous.includes(JSON.stringify([z.a,z.b])))break;task.seed=crypto.getRandomValues(new Uint32Array(1))[0]}checkpoint();openTask()}
 const manual=()=>t>=1&&t<=4
-function openTask(){({t,p}=task);g=generate(t,p,task.seed);ans=[];marks={};if(t>=7)answer();else ready()}
+function openTask(){({t,p}=task);g=generate(t,p,task.seed);ans=[];marks={};if(t>=7){answer();if(db.voice&&voice())say(g.q)}else ready()}
 function page(s){view((run.type==='free'?'':'<small>Задание '+(run.i+1)+' из '+run.ids.length+'</small><progress value="'+run.i+'" max="'+run.ids.length+'"></progress>')+'<h2>'+titles[t]+'</h2><div class="center">'+s+'</div><div class="row">'+btn('Пропустить задание','finish(true)','plain')+btn('Заметка','note()','plain')+'</div>', 'home()',run.type==='daily'?'Пауза':'Завершить')}
 function note(){let s=prompt('Устала, отвлекалась, не поняла условие, хорошо сосредоточена…',task.note);if(s!==null){task.note=s;checkpoint()}}
 function voice(){return window.speechSynthesis?.getVoices().find(v=>v.localService&&/^ru/i.test(v.lang))}
@@ -32,18 +32,19 @@ page('<div style="font-size:70px">'+icons[t]+'</div><h3>'+msg+'</h3>'+stack(manu
 function later(f,sec){let id=epoch;setTimeout(()=>{if(id===epoch)f()},sec*1000)}
 function present(audio){task.audio=audio;task.started=true;checkpoint();let seq=t===5?g.b:g.a
 function wait(){page('<h2>•••</h2>');later(manual()?grade:answer,p.delay)}
-if(t===6||t===5||t===0&&!p.mode){page(t===6?grid(true):tiles(seq));later(wait,p.show);return}
+if(t===4&&p.mode===3&&!audio){page('<div class="big panel">'+seq.join(' · ')+'</div>');later(wait,seq.length*(.95+p.gap));return}
+if(t===6||t===5||t===0&&!p.mode){page(t===6?grid(true):'<div class="showcase">'+tiles(seq)+'</div>');later(wait,p.show);return}
 let i=0
-function step(){let x=seq[i],s=t===0?tiles([x]):t===4&&p.mode===3?seq.join(' · '):t===4&&p.mode===1?seq.slice(0,i+1).join(' · '):audio&&(t!==4||!p.mode)?'👂':x
+function step(){let x=seq[i],s=t===0?'<div class="showcase">'+tiles([x])+'</div>':t===4&&p.mode===3?seq.join(' · '):t===4&&p.mode===1?seq.slice(0,i+1).join(' · '):audio&&(t!==4||!p.mode)?'👂':x
 page('<div class="big panel">'+s+'</div>'+(!audio&&manual()?'<small>Для взрослого · '+(i+1)+' / '+seq.length+'</small>':'')+(audio?stack(btn('Перейти к чтению взрослым','fallback()')):''))
-function advance(){i++;if(i===seq.length){if(t===1&&p.twice&&!task.control&&!task.replays){task.replays++;i=0;later(step,p.gap)}else wait()}else{if(t===4&&p.mode===2||t===0)page('<h2>•••</h2>');later(step,p.gap)}}
+function advance(){i++;if(i===seq.length){if(t===1&&p.twice&&!task.control&&!task.replays){task.replays++;checkpoint();i=0;later(step,p.gap)}else wait()}else{if(t===4&&p.mode===2||t===0)page('<h2>•••</h2>');later(step,p.gap)}}
 if(audio)say(x,advance,fallback);else later(advance,t===0?p.show:t===2?p.show:t===3?Math.max(1.7,x.length/12):.95)}
 step()}
 function fallback(){task.replays++;present(false)}
 function replay(){task.replays++;checkpoint();openTask()}
 function again(){return task.control?'':btn('Показать ещё раз','replay()','plain')}
 function grade(){page('<h3>'+(t===3?'Теперь выполни':'Теперь повтори')+'</h3>'+btn('Оценить ответ','evaluateAdult()','primary')+stack(again()))}
-function evaluateAdult(){page(panel((g.h||g.a.join(' · ')))+stack(primary('Всё правильно','adult(2)')+btn('Частично правильно','partial()')+btn('Ничего не вспомнила','adult(0)')+btn('Было повторное объяснение','task.replays++;this.disabled=true;this.textContent=\'Отмечено\'')))}
+function evaluateAdult(){page(panel((g.h||g.a.join(' · ')))+stack(primary('Всё правильно','adult(2)')+btn('Частично правильно','partial()')+btn('Ничего не вспомнила','adult(0)')+btn('Было повторное объяснение','task.replays++;checkpoint();this.disabled=true;this.textContent=\'Отмечено\'')))}
 function partial(){page(g.a.map((x,i)=>'<label>'+x+'<select id="a'+i+'">'+options(['—','Вспомнила','На месте'],0)+'</select></label>').join('')+stack(primary('Сохранить','adult()')))}
 function adult(v){ans=g.a.map((_,i)=>v??+document.getElementById('a'+i).value);finish(false,{hit:ans.filter(Boolean).length,pos:ans.filter(x=>x===2).length,ok:ans.every(x=>x===2)})}
 const face=x=>String(x).startsWith('small')?'<span style="font-size:.52em">'+x.slice(5)+'</span>':x
@@ -78,9 +79,9 @@ db.log.push(rec);run.i++;delete run.task;if(run.type==='daily'&&run.i===run.ids.
 let free=run.type==='free',last=run.i===run.ids.length
 let s=skip?'Пропущено':task.control?'Ответ записан':rec.ok?'Отлично! 🐾':'Спасибо за старание!'
 let more=free?primary('Ещё задание','begin(['+t+'])'):primary(last?'Завершить занятие':'Дальше →','next()')
-if(free&&db.auto&&independent(rec)){let d=trend(db.log.filter(x=>x.t===t&&!x.control&&sig(x)===sig(rec)));let [lo,hi]=limits(t,p);if(d&&p.n+d>=lo&&p.n+d<=hi)more+=btn('Для взрослого · '+(d>0?'усложнить':'упростить')+' до '+(p.n+d),'adapt('+d+')')}
+if(!task.control&&db.auto&&independent(rec)&&(!last||free)&&sig(rec)===sig({...rec,p:db.prefs[t]})){let d=trend(db.log.filter(x=>x.t===t&&!x.control&&sig(x)===sig(rec)));let [lo,hi]=limits(t,p);if(d&&p.n+d>=lo&&p.n+d<=hi)more+=btn('Для взрослого · '+(d>0?'усложнить':'упростить')+' до '+(p.n+d),'adapt('+d+')')}
 view('<div class="center"><h2>'+s+'</h2>'+(!skip&&!task.control&&!rec.ok&&!manual()?panel('<small>Посмотрим вместе</small>'+ (t===6?grid(true):g.kind==='table'?g.b.map((x,i)=>x+' → '+g.a[i]).join('　'):tiles(g.a))):'')+stack(more+btn('На главную','home()'))+'</div>')}
-function adapt(d){db.prefs[t].n+=d;normalize(t);save();begin([t])}
+function adapt(d){db.prefs[t].n+=d;normalize(t);save();if(run.type==="daily"){run.prefs[t]=clone(db.prefs[t]);next()}else begin([t])}
 function limits(i,v){return [[1,10],[1,10],[1,v.repeat?8:Math.min(8,v.pool)],[1,6],[2,4],[2,8],[1,grids[v.grid].reduce((x,y)=>x*y)],[2,4],[2,4],[1,6],[1,5],[1,4],[2,3],[2,4],[3,3],[2,4]][i]}
 function normalize(i){let v=db.prefs[i],[l,u]=limits(i,v);v.n=Math.max(l,Math.min(u,v.n));v.changes=Math.min(v.changes,v.mode===3?Math.floor(v.n/2):v.mode===0?v.n-1:v.n)}
 function change(k,v){db.prefs[selected][k]=v;normalize(selected);save();form()}
@@ -101,9 +102,9 @@ s+=({9:'AB · AAB · ABB · ABC · четыре цвета · цвет и фор
 document.querySelector('#form').innerHTML=s}
 function toggleItem(j){let a=db.prefs[selected].items;change('items',a.includes(j)?a.filter(x=>x!==j):[...a,j])}
 const selector=()=>'<select class="wide" onchange="selected=+this.value;form()">'+options(titles,selected)+'</select><div id="form"></div>'
-function settings(){view('<h2>Настройки</h2>'+panel(selector())+panel(['voice','auto'].map((k,i)=>'<label>'+['Местный русский голос','Предлагать смену уровня'][i]+'<input type="checkbox" '+(db[k]?'checked':'')+' onchange="db.'+k+'=this.checked;save()"></label>').join('')+'<small>'+(voice()?esc(voice().name):'Русский голос не найден. Читает взрослый.')+'</small><label>Повысить при<select onchange="db.up=+this.value+6;save()">'+options([6,7,8,9,10],db.up-6)+'</select></label><label>Снизить до включительно<select onchange="db.down=+this.value;save()">'+options(range(6),db.down)+'</select></label>')+panel('<h3>Данные на этом устройстве</h3>'+stack(btn('Скачать копию JSON','download(false)')+'<label class="file">Загрузить JSON<input hidden type="file" accept=".json" onchange="restore(this.files[0])"></label>'+btn('Статистика CSV','download(true)'))));form()}
+function settings(){view('<h2>Настройки</h2>'+panel(selector())+panel(['voice','auto'].map((k,i)=>'<label>'+['Местный русский голос','Предлагать смену уровня'][i]+'<input type="checkbox" '+(db[k]?'checked':'')+' onchange="db.'+k+'=this.checked;save()"></label>').join('')+'<small>'+(voice()?esc(voice().name):'Русский голос не найден. Читает взрослый.')+'</small><label>Повысить при<select onchange="db.up=+this.value+6;save()">'+options([6,7,8,9,10],db.up-6)+'</select></label><label>Снизить при результате ≤<select onchange="db.down=+this.value;save()">'+options(range(6),db.down)+'</select></label>')+panel('<h3>Данные на этом устройстве</h3>'+stack(btn('Скачать копию JSON','download(false)')+'<label class="file">Загрузить JSON<input hidden type="file" accept=".json" onchange="restore(this.files[0])"></label>'+btn('Статистика CSV','download(true)'))));form()}
 function control(){view('<h2>Контрольное занятие</h2><p>Сохраните параметры после пробного занятия. Повторов и подсказок нет.</p>'+stack(db.plans.map((x,i)=>btn(esc(x.name)+' · '+x.ids.length,'startControl('+i+')')).join(''))+panel(selector()+'<label>Попыток<input id="count" type="number" min="1" max="30" value="5"></label>'+stack(primary('Сохранить набор','addPlan()'))));form()}
-function addPlan(){let name=prompt('Название набора',titles[selected]+' · '+db.prefs[selected].n);if(!name)return;db.plans.push({name,ids:Array(Math.min(30,Math.max(1,Math.floor(+document.querySelector('#count').value)))).fill(selected),prefs:clone(db.prefs)});save();control()}
+function addPlan(){if(selected===4&&db.prefs[4].mode===3)return alert("Для контроля выберите измерительный режим слогов.");let name=prompt('Название набора',titles[selected]+' · '+db.prefs[selected].n);if(!name)return;db.plans.push({name,ids:Array(Math.min(30,Math.max(1,Math.floor(+document.querySelector('#count').value)))).fill(selected),prefs:clone(db.prefs)});save();control()}
 function startControl(i){let x=db.plans[i];begin(x.ids,'control',x.prefs)}
 const date=x=>new Date(x.date).toLocaleDateString('ru-RU')
 let period=3,ctrl=0,which=0
@@ -131,9 +132,12 @@ let [l,u]=limits(i,v);if(v.n<l||v.n>u||i===5&&v.changes>(v.mode===3?v.n/2:v.n))t
 async function restore(file){if(!file)return;try{let data=JSON.parse(await file.text());validatePrefs(data.prefs)
 if(!Number.isInteger(data.up)||!Number.isInteger(data.down)||!Array.isArray(data.notes)||!Array.isArray(data.log))throw Error()
 for(let x of [...data.plans,...(data.daily?[data.daily]:[])]){validatePrefs(x.prefs);if(!Array.isArray(x.ids)||!x.ids.every(i=>Number.isInteger(i)&&titles[i]))throw Error()}
-for(let x of data.log){if(!Number.isInteger(x.t)||!titles[x.t]||!Array.isArray(x.answer)||!Array.isArray(x.g.a))throw Error();let ps=data.prefs.slice();ps[x.t]=x.p;validatePrefs(ps)}
+for(let x of data.log){if(!Number.isInteger(x.pos)&&!x.skip||!Number.isInteger(x.t)||!titles[x.t]||!Array.isArray(x.answer)||!Array.isArray(x.g.a))throw Error();let ps=data.prefs.slice();ps[x.t]=x.p;validatePrefs(ps)}
+if(data.daily&&(!Number.isInteger(data.daily.i)||data.daily.i<0||data.daily.i>=data.daily.ids.length))throw Error()
 if(data.daily?.task){let r=data.daily,t=r.ids[r.i];r.task={...r.task,t,p:r.prefs[t],hint:0,replays:1,seed:Number(r.task.seed)}}
 if(!confirm('Добавить записи без дублей и восстановить настройки, наборы и план из копии?'))return
 for(let k of ['log','notes'])data[k]=[...new Map([...db[k],...data[k]].map(x=>[x.date,x])).values()].sort((a,b)=>a.date.localeCompare(b.date))
 localStorage.setItem(key,JSON.stringify(data));db=data;home()}catch{alert('Файл не удалось восстановить. Проверьте копию и свободное место.')}}
 voice();home()
+
+
