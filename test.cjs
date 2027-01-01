@@ -62,12 +62,25 @@ for(let solo of [true,false]){
  }
  assert(!db.daily);assert(db.log.at(-1).prize);db.log.splice(-18)
 }
+for(const mode of ['daily','free','control']){
+ begin(mode==='free'?[6]:[6,6,0],mode)
+ assert(main.innerHTML.includes('Запомни закрашенные клетки'))
+ present(false);ans=g.a.slice();finish(false)
+ if(mode==='free')timer.fn();else next()
+ assert(task.started&&task.gridPractice)
+ assert(!main.innerHTML.includes('Начать')&&!main.innerHTML.includes('Запомни закрашенные клетки'))
+ answer();assert(!main.innerHTML.includes('Закрась клетки'))
+ if(mode!=='control'){replay();assert(task.started&&!main.innerHTML.includes('Начать'))}
+ if(mode==='daily'){ans=g.a.slice();finish(false);next();assert(main.innerHTML.includes('Начать'));db.log.pop();delete db.daily}
+ db.log.pop()
+}
 plan(true);finish(true);next();replay();ans=g.a.slice();finish(false);assert(!independent(db.log.at(-1)));assert(db.log.at(-2).skip);download(false)
 `,ctx)
 let reload=vm.createContext({...ctx,document:ctx.document})
 vm.runInContext(src+';assert.equal(db.log.length,18);resume();assert.equal(run.i,2);db=fresh()',reload)
 reload.file=blob
 vm.runInContext('restore(file).then(()=>{assert.equal(db.log.length,18);download(true);console.log("OK")})',reload)
+
 
 
 

@@ -28,7 +28,12 @@ function checkpoint(){if(run.type==='daily'){db.daily=run;save()}}
 function next(autoAudio){if(run.i>=run.ids.length){if(run.type==='daily'){delete db.daily;save()}view('<h2>Занятие завершено!</h2><p class="big">🐶 🐾</p>'+primary('На главную','home()'));return}
 let id=run.ids[run.i];task=run.task={t:id,p:run.prefs[id],seed:crypto.getRandomValues(new Uint32Array(1))[0],control:run.type==='control',session:run.id,replays:0,hint:0,note:''};let previous=db.log.filter(x=>x.t===id&&x.control===task.control).slice(-3).map(x=>JSON.stringify([x.g.a,x.g.b]));for(let j=0;j<20;j++){let z=generate(id,task.p,task.seed);if(!previous.includes(JSON.stringify([z.a,z.b])))break;task.seed=crypto.getRandomValues(new Uint32Array(1))[0]}checkpoint();openTask(autoAudio)}
 const manual=()=>t>=1&&t<=4
-function openTask(autoAudio){({t,p}=task);g=generate(t,p,task.seed);ans=[];marks={};if(t>=7){task.startedAt??=Date.now();checkpoint();answer();if(db.voice&&voice())say(g.q)}else if(autoAudio!==undefined)present(autoAudio);else ready()}
+function openTask(autoAudio){({t,p}=task);
+if(t===6&&(autoAudio!==undefined||run.ids[run.i-1]===6||task.replays>0||task.started)){
+ task.gridPractice=true
+ autoAudio=false
+}
+g=generate(t,p,task.seed);ans=[];marks={};if(t>=7){task.startedAt??=Date.now();checkpoint();answer();if(db.voice&&voice())say(g.q)}else if(autoAudio!==undefined)present(autoAudio);else ready()}
 function directions(){
  return [
  'Запомни картинки. Потом нажми на них в том же порядке.',
@@ -40,7 +45,7 @@ function directions(){
  'Запомни закрашенные клетки. Потом нажми на те же клетки.'
  ][t]
 }
-function page(s,guide=t<7){view((run.type==='free'?'':'<small>'+progressLabel()+'</small><progress value="'+run.i+'" max="'+run.ids.length+'"></progress>')+'<h2>'+titles[t]+'</h2>'+(guide?'<div class="directions">'+directions()+'</div>':'')+'<div class="center">'+s+'</div><div class="row">'+btn('Пропустить задание','finish(true)','plain')+btn('Заметка','note()','plain')+'</div>'+(run.suggestion||''), 'home()',run.type==='daily'?'Пауза':run.type==='free'?'На главную':'Завершить')}
+function page(s,guide=t<7&&!task.gridPractice){view((run.type==='free'?'':'<small>'+progressLabel()+'</small><progress value="'+run.i+'" max="'+run.ids.length+'"></progress>')+'<h2>'+titles[t]+'</h2>'+(guide?'<div class="directions">'+directions()+'</div>':'')+'<div class="center">'+s+'</div><div class="row">'+btn('Пропустить задание','finish(true)','plain')+btn('Заметка','note()','plain')+'</div>'+(run.suggestion||''), 'home()',run.type==='daily'?'Пауза':run.type==='free'?'На главную':'Завершить')}
 function note(){let s=prompt('Устала, отвлекалась, не поняла условие, хорошо сосредоточена…',task.note);if(s!==null){task.note=s;checkpoint()}}
 function voice(){return window.speechSynthesis?.getVoices().find(v=>v.localService&&/^ru/i.test(v.lang))}
 function say(s,end=()=>{},fail=()=>{}){let v=voice(),id=epoch;if(!v)return fail();let u=new SpeechSynthesisUtterance(s);u.voice=v;u.lang='ru-RU';u.rate=.88;u.onend=()=>{if(id===epoch)end()};u.onerror=()=>{if(id===epoch)fail()};speechSynthesis.speak(u)}
@@ -80,7 +85,7 @@ if(t===0&&ans.length===g.a.length){ans[ans.length-1]=x;answer();return}
 if(task.cross){marks[i]=!marks[i]}else if(g.kind!=='order'&&k>=0)ans.splice(k,1);else if(g.kind!=='order'||ans.length<g.a.length){ans.push(x);delete marks[i]}else if(g.a.length===1)ans=[x];answer()}
 function hint(){task.hint=Math.min(3,task.hint+1);checkpoint();answer();if(task.hint===1&&db.voice)say(g.q)}
 function answer(){
-let {a,b,o,q,h,kind}=g,tab=kind==='table',html='<h3>'+q+'</h3>'
+let {a,b,o,q,h,kind}=g,tab=kind==='table',html=task.gridPractice?'':'<h3>'+q+'</h3>'
 if(t>=7&&!task.control&&task.hint===1)html+='<p>🔊 '+q+'</p>'
 let info=tab?h.join('　'):t===12?'<div class="grid" style="grid-template-columns:repeat('+p.n+',1fr)">'+b.map(x=>'<span class="cell">'+x+'</span>').join('')+'</div>':t===11?tiles(b.slice(0,3))+tiles(b.slice(4)):t===7?b.map(x=>'<div>'+x+'</div>').join('')+'<hr>'+h:t===9?tiles([...b,'?']):t===14?'':h
 if(info)html+='<div class="panel big '+(task.hint>=2?'lit':'')+'">'+info+'</div>'
@@ -190,6 +195,7 @@ if(!confirm('Добавить записи без дублей и восстан
 for(let k of ['log','notes'])data[k]=[...new Map([...db[k],...data[k]].map(x=>[JSON.stringify([x.date,x.session,x.seed,x.text]),x])).values()].sort((a,b)=>a.date.localeCompare(b.date))
 localStorage.setItem(key,JSON.stringify(data));db=data;home()}catch{alert('Файл не удалось восстановить. Проверьте копию и свободное место.')}}
 voice();home()
+
 
 
 
