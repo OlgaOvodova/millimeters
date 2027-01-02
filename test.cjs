@@ -58,7 +58,7 @@ for(let solo of [true,false]){
  for(let i=0;i<18;i++){
   task.startedAt=Date.now();finish(false)
   assert.equal(main.innerHTML.includes('Получи приз!'),i===17)
-  if(i<17)next()
+  if(i<17){if(task.t===run.ids[run.i])timer.fn();else if(main.innerHTML.includes('Оставить как есть'))applyChoice(0);else next()}
  }
  assert(!db.daily);assert(db.log.at(-1).prize);db.log.splice(-18)
 }
@@ -83,8 +83,10 @@ for(const solo of [true,false]){
   }
   if(manual())adult(2);else{ans=g.a.slice();finish(false)}
   if(i<17){
-   assert(main.innerHTML.includes('onclick="next()"'))
-   if(i===1){home();db=JSON.parse(localStorage.getItem(key));resume()}else next()
+   if(run.ids[run.i]===t){
+    assert(!main.innerHTML.includes('Дальше'))
+    if(i===1){home();db=JSON.parse(localStorage.getItem(key));resume()}else timer.fn()
+   }else if(main.innerHTML.includes('Оставить как есть'))applyChoice(0);else next()
   }
  }
  assert(!db.daily);db.log.splice(-18)
@@ -92,7 +94,7 @@ for(const solo of [true,false]){
 for(let id=0;id<16;id++){
  begin([id,id],'daily')
  if(id<7)present(false)
- finish(true);next()
+ finish(true);
  assert(task.following)
  assert(!main.innerHTML.includes('class="directions"'))
  if(id<7)assert(task.started)
@@ -104,7 +106,7 @@ for(const mode of ['daily','free','control']){
  begin(mode==='free'?[6]:[6,6,0],mode)
  assert(main.innerHTML.includes('Запомни закрашенные клетки'))
  present(false);ans=g.a.slice();finish(false)
- if(mode==='free')timer.fn();else next()
+ if(mode!=='control')timer.fn();else next()
  assert(task.started&&task.following)
  assert(!main.innerHTML.includes('Начать')&&!main.innerHTML.includes('Запомни закрашенные клетки'))
  answer();assert(!main.innerHTML.includes('Закрась клетки'))
@@ -112,19 +114,23 @@ for(const mode of ['daily','free','control']){
  if(mode==='daily'){ans=g.a.slice();finish(false);next();assert(main.innerHTML.includes('Начать'));db.log.pop();delete db.daily}
  db.log.pop()
 }
-plan(true);finish(true);next();replay();ans=g.a.slice();finish(false);assert(!independent(db.log.at(-1)));assert(db.log.at(-2).skip);download(false)
+for(const delta of [0,1,2,-1,-2]){
+ db.prefs[0].n=4
+ begin([0,0,0,0,0,1],'daily')
+ for(let j=0;j<5;j++){
+  ans=delta<0?[]:g.a.slice();finish(false)
+  if(j<4){assert(!main.innerHTML.includes('Дальше'));timer.fn()}
+ }
+ assert.equal(db.prefs[0].n,4)
+ assert(main.innerHTML.includes(delta<0?'Упростить на 2':'Усложнить на 2'))
+ assert(main.innerHTML.includes('Оставить как есть'))
+ applyChoice(delta);assert.equal(db.prefs[0].n,4+delta);assert.equal(t,1)
+ db.log.splice(-5);delete db.daily
+}
+db.prefs[0].n=2
+plan(true);finish(true);replay();ans=g.a.slice();finish(false);assert(!independent(db.log.at(-1)));assert(db.log.at(-2).skip);download(false)
 `,ctx)
 let reload=vm.createContext({...ctx,document:ctx.document})
 vm.runInContext(src+';assert.equal(db.log.length,18);resume();assert.equal(run.i,2);db=fresh()',reload)
 reload.file=blob
 vm.runInContext('restore(file).then(()=>{assert.equal(db.log.length,18);download(true);console.log("OK")})',reload)
-
-
-
-
-
-
-
-
-
-

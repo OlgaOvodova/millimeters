@@ -120,25 +120,45 @@ function earnsPrize(plan,history,record){
 function prizeCard(){
  return '<section class="prize" role="status"><div class="prize-art" aria-hidden="true">🎁</div><h2>Получи приз!</h2></section>'
 }
+function dailyOffer(rec){
+ if(!db.auto||rec.skip||sig(rec)!==sig({...rec,p:db.prefs[t]}))return ''
+ const five=db.log.filter(x=>x.dailyTrial&&x.t===t).slice(-5)
+ if(five.length!==5||five.some(x=>x.offered||x.skip||x.ok!==rec.ok||sig(x)!==sig(rec)))return ''
+ const sign=rec.ok?1:-1
+ let [lo,hi]=limits(t,p)
+ if(t===5)lo=Math.max(lo,p.mode===3?p.changes*2:p.changes+(p.mode===0?1:0))
+ const steps=[1,2].filter(k=>p.n+sign*k>=lo&&p.n+sign*k<=hi)
+ if(!steps.length)return ''
+ rec.offered=true
+ const action=rec.ok?'Усложнить':'Упростить'
+ return panel('<small>Для взрослого · '+titles[t]+'</small><h3>'+(rec.ok?'5 правильных ответов подряд':'5 ошибок подряд')+'</h3>'+stack(steps.map(k=>btn(action+' на '+k+' миллиметр'+(k===2?'а':'')+'?','applyChoice('+(sign*k)+')')).join('')+primary('Оставить как есть','applyChoice(0)')))
+}
+function applyChoice(delta){
+ if(delta){db.prefs[t].n=p.n+delta;normalize(t);run.prefs[t]=clone(db.prefs[t]);save()}
+ next()
+}
 function finish(skip,adultScore){
 let rec={...task,date:new Date().toISOString(),g,answer:clone(ans),skip,...(skip?{}:adultScore||score(g,ans))}
 rec.prize=earnsPrize(run,db.log,rec)
-db.log.push(rec);run.i++;delete run.task;if(run.type==='daily'&&run.i===run.ids.length)delete db.daily;else checkpoint();save()
+rec.dailyTrial=run.type==='daily'
+db.log.push(rec)
+const offer=rec.dailyTrial?dailyOffer(rec):''
+run.i++;delete run.task;if(run.type==='daily'&&run.i===run.ids.length)delete db.daily;else checkpoint();save()
 let free=run.type==='free',last=run.i===run.ids.length
 let s=skip?'Пропущено':task.control?'Ответ записан':rec.ok?'Отлично! 🐾':'Спасибо за старание!'
 let more=free?'':rec.prize?'':primary(last?'Завершить занятие':run.type==='daily'&&run.ids[run.i]!==t?'Дальше · '+titles[run.ids[run.i]]+' →':'Дальше →','next()')
-if(!task.control&&db.auto&&independent(rec)&&(!last||free)&&sig(rec)===sig({...rec,p:db.prefs[t]})){let d=trend(db.log.filter(x=>x.t===t&&!x.control&&sig(x)===sig(rec)));let [lo,hi]=limits(t,p);if(d&&p.n+d>=lo&&p.n+d<=hi)more+=btn('Для взрослого · '+(d>0?'усложнить':'упростить')+' до '+(p.n+d),'adapt('+d+')')}
-if(free){
- run.i=0
- run.suggestion=more
+if(free&&db.auto&&independent(rec)&&sig(rec)===sig({...rec,p:db.prefs[t]})){let d=trend(db.log.filter(x=>x.t===t&&!x.control&&sig(x)===sig(rec)));let [lo,hi]=limits(t,p);if(d&&p.n+d>=lo&&p.n+d<=hi)more+=btn('Для взрослого · '+(d>0?'усложнить':'упростить')+' до '+(p.n+d),'adapt('+d+')')}
+const inside=rec.dailyTrial&&!last&&run.ids[run.i]===t
+if(free||inside||offer){
+ if(free){run.i=0;run.suggestion=more}
  const audio=Boolean(task.audio)
- if(skip)return next(audio)
+ if(skip)return next(free?audio:undefined)
  const solution=manual()?'<p class="big">'+(t===4?g.h:g.a.join(' · '))+'</p>':
    t===6?grid(true):g.kind==='table'?g.b.map((x,i)=>'<div class="big">'+x+' → '+g.a[i]+'</div>').join(''):tiles(g.a)
  const result=rec.ok?'<h2>✓ Верно!</h2><div class="big">🐾</div>':
    '<h2>Посмотрим вместе</h2>'+panel('<b>Правильный ответ</b>'+solution)
- view('<div class="center" role="status">'+result+'</div>')
- later(()=>next(audio),rec.ok?1.4:Math.max(3,g.a.length*.7))
+ view('<div class="center" role="status">'+(rec.prize?prizeCard():'')+result+offer+'</div>')
+ if(!offer)later(()=>next(audio),rec.ok?1.4:Math.max(3,g.a.length*.7))
  return
 }
 view('<div class="center">'+(rec.prize?prizeCard():'')+'<h2>'+s+'</h2>'+(!skip&&!task.control&&!rec.ok&&!manual()?panel('<small>Посмотрим вместе</small>'+ (t===6?grid(true):g.kind==='table'?g.b.map((x,i)=>x+' → '+g.a[i]).join('　'):tiles(g.a))):'')+stack(rec.prize?primary('На главную','home()'):more+btn('На главную','home()'))+'</div>',rec.prize?'':'home()')}
@@ -200,15 +220,3 @@ if(!confirm('Добавить записи без дублей и восстан
 for(let k of ['log','notes'])data[k]=[...new Map([...db[k],...data[k]].map(x=>[JSON.stringify([x.date,x.session,x.seed,x.text]),x])).values()].sort((a,b)=>a.date.localeCompare(b.date))
 localStorage.setItem(key,JSON.stringify(data));db=data;home()}catch{alert('Файл не удалось восстановить. Проверьте копию и свободное место.')}}
 voice();home()
-
-
-
-
-
-
-
-
-
-
-
-
