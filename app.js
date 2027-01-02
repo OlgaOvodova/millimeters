@@ -44,7 +44,7 @@ const sameBlock=run.i>0&&run.ids[run.i-1]===t
 task.following=Boolean(sameBlock||autoAudio!==undefined||task.replays||task.started||task.following)
 if(t<7&&task.following)autoAudio=Boolean(task.audio??autoAudio??run.blockAudio)
 if(!task.following)run.blockAudio=false
-g=generate(t,p,task.seed);ans=[];marks={};if(t>=7){task.startedAt??=Date.now();checkpoint();answer();if(db.voice&&voice()&&(!task.following||t>=14))say(promptText())}else if(autoAudio!==undefined)present(autoAudio);else ready()}
+g=generate(t,p,task.seed);ans=[];marks={};if(t>=7){task.startedAt??=Date.now();checkpoint();answer();if(t===10){if(db.voice&&(run.lastRule!==g.q||task.interrupted))readRule();run.lastRule=g.q;checkpoint()}else if(db.voice&&voice()&&(!task.following||t>=14))say(promptText())}else if(autoAudio!==undefined)present(autoAudio);else ready()}
 function directions(){
  return [
  'Запомни картинки. Потом нажми на них в том же порядке.',
@@ -100,17 +100,25 @@ if(t===0&&(!p.repeat&&k>=0)){ans.splice(k,1);answer();return}
 if(t===0&&ans.length===g.a.length){ans[ans.length-1]=x;answer();return}
 if(task.cross){marks[i]=!marks[i]}else if(g.kind!=='order'&&k>=0)ans.splice(k,1);else if(g.kind!=='order'||ans.length<g.a.length){ans.push(x);delete marks[i]}else if(g.a.length===1)ans=[x];answer()}
 function hint(){task.hint=Math.min(3,task.hint+1);checkpoint();answer();if(task.hint===1&&db.voice)say(g.q)}
+function readRule(){
+ if(!db.voice)return
+ const retry=()=>{const el=document.getElementById('voiceStatus');if(el)el.textContent='Не удалось озвучить. Прочитайте условие вслух.'}
+ if(!voice())return retry()
+ window.speechSynthesis.cancel()
+ say(g.q,()=>{},retry)
+}
 function promptText(){
- if(!task.following)return g.q
+ if(!task.following||t===10)return g.q
  if(t===14)return g.q.replace('Что было сначала, потом и в конце? ','')
  return t===15?g.q:''
 }
 function answer(){
 let {a,b,o,q,h,kind}=g,tab=kind==='table',html=promptText()?'<h3>'+promptText()+'</h3>':''
-if(t>=7&&!task.control&&task.hint===1)html+='<p>🔊 '+q+'</p>'
+if(t===10&&db.voice)html+='<div id="voiceStatus" class="muted" role="status"></div>'+btn('🔊 Повторить условие','readRule()','plain')
+if(t>=7&&t!==10&&!task.control&&task.hint===1)html+='<p>🔊 '+q+'</p>'
 let info=tab?h.join('　'):t===12?'<div class="grid matrix" style="--cols:'+p.n+';grid-template-columns:repeat('+p.n+',1fr)">'+b.map(x=>'<span class="cell">'+x+'</span>').join('')+'</div>':t===11?tiles(b.slice(0,3))+tiles(b.slice(4)):t===7?b.map(x=>'<div>'+x+'</div>').join('')+'<hr>'+h:t===9?tiles([...b,'?']):t===14?'':h
 if(info)html+='<div class="panel big clue '+(task.hint>=2?'lit':'')+'">'+info+'</div>'
-if(task.hint>=2)html+='<p>'+['Сравни цвета внизу и наверху','Посмотри на первую пару','Сравни начало и конец узора','Сравни цвет и форму','Посмотри на первую стрелку','Сравни строку и столбец','Начни со знака равенства',h,'Подумай, для чего нужен каждый предмет'][t-7]+'</p>'
+if(task.hint>=2)html+='<p>'+['Сравни цвета внизу и наверху','Посмотри на первую пару','Сравни начало и конец узора',['Смотри только на цвет','Смотри только на форму','Сравни цвет и форму','Ищи другие цвета','Проверь и цвет, и форму'][p.n-1],'Посмотри на первую стрелку','Сравни строку и столбец','Начни со знака равенства',h,'Подумай, для чего нужен каждый предмет'][t-7]+'</p>'
 if(task.hint===3)html+='<div class="big">💡 '+(tab?b[0]+' → ':'')+face(a[0])+'</div>'
 if(kind==='grid')html+=grid(false)
 else if(tab)html+=table()

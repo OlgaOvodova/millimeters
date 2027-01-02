@@ -1,6 +1,6 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict')
 let saved,main={},blob
-let ctx=vm.createContext({console,assert,crypto:globalThis.crypto,structuredClone,window:{scrollTo(){}},localStorage:{getItem:()=>saved,setItem:(k,v)=>saved=v},document:{querySelector:()=>main,createElement:()=>({click(){}})},Blob,URL:{createObjectURL:b=>{blob=b}},setTimeout:()=>{},confirm:()=>true,alert:msg=>{throw Error(msg)}})
+let ctx=vm.createContext({console,assert,crypto:globalThis.crypto,structuredClone,window:{scrollTo(){}},localStorage:{getItem:()=>saved,setItem:(k,v)=>saved=v},document:{getElementById:()=>null,querySelector:()=>main,createElement:()=>({click(){}})},Blob,URL:{createObjectURL:b=>{blob=b}},setTimeout:()=>{},confirm:()=>true,alert:msg=>{throw Error(msg)}})
 const src=['engine.js','app.js'].map(x=>fs.readFileSync(x,'utf8')).join('\n')
 vm.runInContext(src,ctx)
 vm.runInContext(`
@@ -78,7 +78,7 @@ for(const solo of [true,false]){
    home();db=JSON.parse(localStorage.getItem(key));resume()
    assert(task.following);assert(!main.innerHTML.includes('class="directions"'))
    if(t<7)assert(task.started)
-   if(t<14)assert(!promptText())
+   if(t<14&&t!==10)assert(!promptText())
    else assert(promptText())
   }
   if(manual())adult(2);else{ans=g.a.slice();finish(false)}
@@ -98,7 +98,7 @@ for(let id=0;id<16;id++){
  assert(task.following)
  assert(!main.innerHTML.includes('class="directions"'))
  if(id<7)assert(task.started)
- if(id<14)assert(!promptText())
+ if(id<14&&id!==10)assert(!promptText())
  else assert(promptText())
  db.log.pop();delete db.daily
 }
@@ -128,6 +128,21 @@ for(const delta of [0,-1,-2]){
  db.log.splice(-5);delete db.daily
 }
 db.prefs[0].n=2
+const spoken=[]
+window.speechSynthesis={cancel(){},getVoices:()=>[{localService:true,lang:'ru-RU'}],speak:u=>spoken.push(u.text)}
+globalThis.speechSynthesis=window.speechSynthesis
+globalThis.SpeechSynthesisUtterance=class{constructor(text){this.text=text}}
+begin([10])
+for(let j=0;j<5;j++){ans=g.a.slice();finish(false);timer.fn()}
+assert.equal(p.n,2);assert(/круги|квадраты/.test(spoken.at(-1)))
+assert(main.innerHTML.includes(g.q));assert.equal(spoken.at(-1),g.q)
+readRule();assert.equal(task.hint,0);assert.equal(spoken.at(-1),g.q)
+for(let n=1;n<=5;n++)for(let seed=1;seed<=60;seed++){
+ let z=generate(10,{...defaults(10),n},seed*54321)
+ assert(z.q&&!z.q.includes('undefined'))
+ if(n===2)assert(z.a.every(x=>colors.some(pair=>pair[z.q.includes('круги')?0:1]===x)))
+}
+delete window.speechSynthesis;db.log.splice(-5);db.prefs[10]=defaults(10)
 plan(true);const original=localStorage.getItem(key)
 toggleTesting();assert(testing);assert(!db.daily)
 for(const mode of ['daily','free','control']){
