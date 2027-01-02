@@ -128,6 +128,16 @@ for(const delta of [0,-1,-2]){
  db.log.splice(-5);delete db.daily
 }
 db.prefs[0].n=2
+for(const id of [8,13]){
+ begin([id])
+ g={kind:'table',b:['🐎','🐴'],o:['🔴','🔵'],a:['🔴','🔵'],q:'Раздай',h:['🐎 = 🔴','🐴 = 🔵']}
+ mark(0,0);mark(1,0);assert.equal(marks['0-0'],'✓');assert.equal(marks['1-0'],'✓');assert(!tableReady())
+ mark(1,1);assert.equal(marks['1-0'],'✓');assert(!tableReady())
+ mark(1,0);assert(tableReady());assert(score(g,ans).ok)
+ assert.equal(marks['1-0'],id===13?'×':undefined)
+ assert.equal(marks['0-0'],'✓');assert.equal(marks['1-1'],'✓')
+ finish(false);assert(db.log.pop().ok);home()
+}
 const spoken=[]
 window.speechSynthesis={cancel(){},getVoices:()=>[{localService:true,lang:'ru-RU'}],speak:u=>spoken.push(u.text)}
 globalThis.speechSynthesis=window.speechSynthesis

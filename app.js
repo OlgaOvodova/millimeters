@@ -93,8 +93,21 @@ function tileRow(n,role=''){
 const paired=x=>/^(🍎🦷|🔪🥕|([●★▲■🔴🔵🟢🟡])\2)$/u.test(x)?' pair':''
 const tile=x=>'<span class="tile'+paired(x)+'">'+face(x)+'</span>',tiles=a=>tileRow(a.length,'sample')+a.map(tile).join('')+'</div>'
 function grid(show){return '<div class="grid" style="grid-template-columns:repeat('+grids[p.grid][1]+',1fr)">'+g.o.map(i=>btn((show?g.a:ans).includes(i)?'●':'',show?'void 0':'choose('+i+')','cell '+((show?g.a:ans).includes(i)?'sel':''))).join('')+'</div>'}
-function table(){return '<div class="grid match" style="--cols:'+(p.n+1)+';grid-template-columns:repeat('+(p.n+1)+',1fr)"><span></span>'+g.o.map(x=>'<span class="cell">'+x+'</span>').join('')+g.b.map((x,i)=>'<span class="cell">'+x+'</span>'+g.o.map((y,j)=>btn(ans[i]===y?'✓':marks[i+'-'+j]?'×':'','mark('+i+','+j+')','cell '+(ans[i]===y?'sel':''))).join('')).join('')+'</div>'}
-function mark(i,j){let k=i+'-'+j,y=g.o[j];if(ans[i]===y){ans[i]=null;marks[k]=true}else if(marks[k])delete marks[k];else{ans=Array.from(ans,x=>x===y?null:x);ans[i]=y}answer()}
+function table(){return '<div class="grid match" style="--cols:'+(p.n+1)+';grid-template-columns:repeat('+(p.n+1)+',1fr)"><span></span>'+g.o.map(x=>'<span class="cell">'+x+'</span>').join('')+g.b.map((x,i)=>'<span class="cell">'+x+'</span>'+g.o.map((y,j)=>btn(marks[i+'-'+j]||'','mark('+i+','+j+')','cell '+(marks[i+'-'+j]==='✓'?'sel':''))).join('')).join('')+'</div>'}
+function mark(i,j){
+ const k=i+'-'+j
+ if(!marks[k])marks[k]='✓'
+ else if(t===13&&marks[k]==='✓')marks[k]='×'
+ else delete marks[k]
+ ans=g.b.map((_,row)=>{
+  const checked=g.o.filter((_,col)=>marks[row+'-'+col]==='✓')
+  return checked.length===1?checked[0]:null
+ })
+ answer()
+}
+function tableReady(){
+ return ans.length===g.b.length&&ans.every(Boolean)&&new Set(ans).size===g.b.length
+}
 function choose(i){let x=g.o[i],k=ans.indexOf(x);
 if(t===0&&(!p.repeat&&k>=0)){ans.splice(k,1);answer();return}
 if(t===0&&ans.length===g.a.length){ans[ans.length-1]=x;answer();return}
@@ -121,14 +134,14 @@ if(info)html+='<div class="panel big clue '+(task.hint>=2?'lit':'')+'">'+info+'<
 if(task.hint>=2)html+='<p>'+['Сравни цвета внизу и наверху','Посмотри на первую пару','Сравни начало и конец узора',['Смотри только на цвет','Смотри только на форму','Сравни цвет и форму','Ищи другие цвета','Проверь и цвет, и форму'][p.n-1],'Посмотри на первую стрелку','Сравни строку и столбец','Начни со знака равенства',h,'Подумай, для чего нужен каждый предмет'][t-7]+'</p>'
 if(task.hint===3)html+='<div class="big">💡 '+(tab?b[0]+' → ':'')+face(a[0])+'</div>'
 if(kind==='grid')html+=grid(false)
-else if(tab)html+=table()
+else if(tab)html+=table()+'<small>Поставь по одной ✓ в каждой строке и каждом столбце.</small>'
 else{
 if(t===0&&!task.following)html+='<small>Нажми на картинку в ответе, чтобы убрать её.</small>'
 if(kind==='order'&&(a.length>1||t===0))html+=tileRow(a.length,'slots')+a.map((_,i)=>btn(ans[i]??'·','ans.splice('+i+',1);answer()','tile slot'+paired(ans[i]))).join('')+'</div>'
 html+=tileRow(o.length,'choices')+o.map((x,i)=>btn(marks[i]?'<s>'+face(x)+'</s>':face(x),'choose('+i+')','tile '+(ans.includes(x)?'on':'')+paired(x))).join('')+'</div>'
 if(t>=7)html+=btn(task.cross?'✓ Выбирать':'× Вычёркивать','task.cross=!task.cross;answer()',task.cross?'sel':'plain')
 }
-html+=stack((t<7&&!ans.length?'<button disabled class="wide">Готово</button>':primary('Готово','finish(false)'))+btn('Очистить','ans=[];marks={};answer()','plain')+(t<7?again():!task.control&&task.hint<3?btn('💡 Подсказка '+(task.hint+1)+' из 3','hint()'):''))
+html+=stack((tab&&!tableReady()||t<7&&!ans.length?'<button disabled class="wide">Готово</button>':primary('Готово','finish(false)'))+btn('Очистить','ans=[];marks={};answer()','plain')+(t<7?again():!task.control&&task.hint<3?btn('💡 Подсказка '+(task.hint+1)+' из 3','hint()'):''))
 page(html)}
 const independent=x=>!x.skip&&!x.hint&&!x.replays&&!x.interrupted&&!(x.t===4&&x.p.mode===3)
 const sig=x=>JSON.stringify([x.p,!!x.audio])
