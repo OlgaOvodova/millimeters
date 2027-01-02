@@ -56,7 +56,7 @@ function directions(){
  'Запомни закрашенные клетки. Потом нажми на те же клетки.'
  ][t]
 }
-function page(s,guide=false){view((run.type==='free'?'':'<small>'+progressLabel()+'</small><progress value="'+run.i+'" max="'+run.ids.length+'"></progress>')+(task.following?'':'<h2>'+titles[t]+'</h2>')+(guide?'<div class="directions">'+directions()+'</div>':'')+'<div class="center">'+s+'</div><div class="row">'+btn('Пропустить задание','finish(true)','plain')+btn('Заметка','note()','plain')+'</div>'+(run.suggestion||''), 'home()',run.type==='daily'?'Пауза':run.type==='free'?'На главную':'Завершить')}
+function page(s,guide=false){view((run.type==='free'?'':'<small>'+progressLabel()+'</small><progress value="'+run.i+'" max="'+run.ids.length+'"></progress>')+(task.following?'':'<h2>'+titles[t]+'</h2>')+(guide?'<div class="directions">'+directions()+'</div>':'')+'<div class="center exercise type-'+t+'">'+s+'</div><div class="row">'+btn('Пропустить задание','finish(true)','plain')+btn('Заметка','note()','plain')+'</div>'+(run.suggestion||''), 'home()',run.type==='daily'?'Пауза':run.type==='free'?'На главную':'Завершить')}
 function note(){let s=prompt('Устала, отвлекалась, не поняла условие, хорошо сосредоточена…',task.note);if(s!==null){task.note=s;checkpoint()}}
 function voice(){return window.speechSynthesis?.getVoices().find(v=>v.localService&&/^ru/i.test(v.lang))}
 function say(s,end=()=>{},fail=()=>{}){let v=voice(),id=epoch;if(!v)return fail();let u=new SpeechSynthesisUtterance(s);u.voice=v;u.lang='ru-RU';u.rate=.88;u.onend=()=>{if(id===epoch)end()};u.onerror=()=>{if(id===epoch)fail()};speechSynthesis.speak(u)}
@@ -86,9 +86,14 @@ function evaluateAdult(){page(panel((g.h||g.a.join(' · ')))+stack(primary('Вс
 function partial(){page(g.a.map((x,i)=>'<label>'+x+'<select id="a'+i+'">'+options(['—','Вспомнила','На месте'],0)+'</select></label>').join('')+stack(primary('Сохранить','adult()')))}
 function adult(v){ans=g.a.map((_,i)=>v??+document.getElementById('a'+i).value);finish(false,{hit:ans.filter(Boolean).length,pos:ans.filter(x=>x===2).length,ok:ans.every(x=>x===2)})}
 const face=x=>String(x).startsWith('small')?'<span style="font-size:.52em">'+x.slice(5)+'</span>':x
-const tile=x=>'<span class="tile">'+face(x)+'</span>',tiles=a=>'<div class="tiles">'+a.map(tile).join('')+'</div>'
+function tileRow(n,role=''){
+ const cols=n<=3?n:n===4?4:n<=6?3:n<=12?4:5
+ return '<div class="tiles '+role+'" style="--cols:'+Math.max(1,cols)+'">'
+}
+const paired=x=>/^(🍎🦷|🔪🥕|([●★▲■🔴🔵🟢🟡])\2)$/u.test(x)?' pair':''
+const tile=x=>'<span class="tile'+paired(x)+'">'+face(x)+'</span>',tiles=a=>tileRow(a.length,'sample')+a.map(tile).join('')+'</div>'
 function grid(show){return '<div class="grid" style="grid-template-columns:repeat('+grids[p.grid][1]+',1fr)">'+g.o.map(i=>btn((show?g.a:ans).includes(i)?'●':'',show?'void 0':'choose('+i+')','cell '+((show?g.a:ans).includes(i)?'sel':''))).join('')+'</div>'}
-function table(){return '<div class="grid" style="grid-template-columns:repeat('+(p.n+1)+',1fr)"><span></span>'+g.o.map(x=>'<span class="cell">'+x+'</span>').join('')+g.b.map((x,i)=>'<span class="cell">'+x+'</span>'+g.o.map((y,j)=>btn(ans[i]===y?'✓':marks[i+'-'+j]?'×':'','mark('+i+','+j+')','cell '+(ans[i]===y?'sel':''))).join('')).join('')+'</div>'}
+function table(){return '<div class="grid match" style="--cols:'+(p.n+1)+';grid-template-columns:repeat('+(p.n+1)+',1fr)"><span></span>'+g.o.map(x=>'<span class="cell">'+x+'</span>').join('')+g.b.map((x,i)=>'<span class="cell">'+x+'</span>'+g.o.map((y,j)=>btn(ans[i]===y?'✓':marks[i+'-'+j]?'×':'','mark('+i+','+j+')','cell '+(ans[i]===y?'sel':''))).join('')).join('')+'</div>'}
 function mark(i,j){let k=i+'-'+j,y=g.o[j];if(ans[i]===y){ans[i]=null;marks[k]=true}else if(marks[k])delete marks[k];else{ans=Array.from(ans,x=>x===y?null:x);ans[i]=y}answer()}
 function choose(i){let x=g.o[i],k=ans.indexOf(x);
 if(t===0&&(!p.repeat&&k>=0)){ans.splice(k,1);answer();return}
@@ -103,16 +108,16 @@ function promptText(){
 function answer(){
 let {a,b,o,q,h,kind}=g,tab=kind==='table',html=promptText()?'<h3>'+promptText()+'</h3>':''
 if(t>=7&&!task.control&&task.hint===1)html+='<p>🔊 '+q+'</p>'
-let info=tab?h.join('　'):t===12?'<div class="grid" style="grid-template-columns:repeat('+p.n+',1fr)">'+b.map(x=>'<span class="cell">'+x+'</span>').join('')+'</div>':t===11?tiles(b.slice(0,3))+tiles(b.slice(4)):t===7?b.map(x=>'<div>'+x+'</div>').join('')+'<hr>'+h:t===9?tiles([...b,'?']):t===14?'':h
-if(info)html+='<div class="panel big '+(task.hint>=2?'lit':'')+'">'+info+'</div>'
+let info=tab?h.join('　'):t===12?'<div class="grid matrix" style="--cols:'+p.n+';grid-template-columns:repeat('+p.n+',1fr)">'+b.map(x=>'<span class="cell">'+x+'</span>').join('')+'</div>':t===11?tiles(b.slice(0,3))+tiles(b.slice(4)):t===7?b.map(x=>'<div>'+x+'</div>').join('')+'<hr>'+h:t===9?tiles([...b,'?']):t===14?'':h
+if(info)html+='<div class="panel big clue '+(task.hint>=2?'lit':'')+'">'+info+'</div>'
 if(task.hint>=2)html+='<p>'+['Сравни цвета внизу и наверху','Посмотри на первую пару','Сравни начало и конец узора','Сравни цвет и форму','Посмотри на первую стрелку','Сравни строку и столбец','Начни со знака равенства',h,'Подумай, для чего нужен каждый предмет'][t-7]+'</p>'
 if(task.hint===3)html+='<div class="big">💡 '+(tab?b[0]+' → ':'')+face(a[0])+'</div>'
 if(kind==='grid')html+=grid(false)
 else if(tab)html+=table()
 else{
 if(t===0&&!task.following)html+='<small>Нажми на картинку в ответе, чтобы убрать её.</small>'
-if(kind==='order'&&(a.length>1||t===0))html+='<div class="tiles">'+a.map((_,i)=>btn(ans[i]??'·','ans.splice('+i+',1);answer()','tile slot')).join('')+'</div>'
-html+='<div class="tiles">'+o.map((x,i)=>btn(marks[i]?'<s>'+face(x)+'</s>':face(x),'choose('+i+')','tile '+(ans.includes(x)?'on':''))).join('')+'</div>'
+if(kind==='order'&&(a.length>1||t===0))html+=tileRow(a.length,'slots')+a.map((_,i)=>btn(ans[i]??'·','ans.splice('+i+',1);answer()','tile slot'+paired(ans[i]))).join('')+'</div>'
+html+=tileRow(o.length,'choices')+o.map((x,i)=>btn(marks[i]?'<s>'+face(x)+'</s>':face(x),'choose('+i+')','tile '+(ans.includes(x)?'on':'')+paired(x))).join('')+'</div>'
 if(t>=7)html+=btn(task.cross?'✓ Выбирать':'× Вычёркивать','task.cross=!task.cross;answer()',task.cross?'sel':'plain')
 }
 html+=stack((t<7&&!ans.length?'<button disabled class="wide">Готово</button>':primary('Готово','finish(false)'))+btn('Очистить','ans=[];marks={};answer()','plain')+(t<7?again():!task.control&&task.hint<3?btn('💡 Подсказка '+(task.hint+1)+' из 3','hint()'):''))

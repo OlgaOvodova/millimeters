@@ -4,3 +4,36 @@
 @media(max-width:540px){.tiles button.tile{font-size:clamp(32px,10vw,44px)}.showcase .tiles{gap:9px}.hero h1{max-width:60%}.big .tiles .tile{font-size:8vw}}
 .directions{background:#dff1e8;border-radius:16px;padding:12px 15px;margin:0 auto 16px;font-weight:600;line-height:1.4}.commands{font-size:22px;text-align:left;background:white;border-radius:18px;padding:12px 14px 12px 48px}.commands li{padding:8px 0}.interval{min-height:110px}
 .prize{margin:16px auto;padding:18px 10px 24px;text-align:center;border-radius:26px;background:#fff0c8;color:#164e46}.prize h2{font-size:clamp(28px,6vw,40px);margin:8px 0 0}.prize-art{font-size:clamp(62px,15vw,96px);line-height:1.2}.prize-art::before,.prize-art::after{content:"✦";display:inline-block;font-size:.45em;vertical-align:middle;color:#dd8614;margin:0 .45em}.prize-art::after{transform:translateY(-.55em)}
+/* Scale the drawings to the row, leaving room for the gaps between choices. */
+main:has(.exercise) header{margin-bottom:8px}
+.exercise{container-type:inline-size}
+.exercise h3,main:has(.exercise) h2{margin:10px 0}
+.exercise .panel{margin:8px auto;padding:6px;border:0;background:#e4f2e9}
+.exercise .panel.lit{background:#ffdf90}
+.exercise .panel:has(.showcase){padding:0;background:transparent}
+.exercise .tiles{gap:6px;margin:9px auto;--side:min(124px,calc((100cqw + 6px)/var(--cols) - 6px))}
+.exercise .tiles .tile{width:var(--side);height:var(--side);min-width:0;min-height:0;padding:0;line-height:1;font-size:calc(var(--side)*.71);font-weight:400;border-radius:16px}
+.exercise .tiles button:not(.on,.slot){background:#e2f1e9;border-color:#bad9cc}
+.exercise .slots{--side:min(94px,calc((100cqw + 6px)/var(--cols) - 6px))}
+.exercise .showcase .tiles{--side:min(224px,calc((100cqw + 6px)/var(--cols) - 6px))}
+.exercise .showcase .tile{background:#e2f1e9;border:0}
+.exercise .clue{font-size:clamp(34px,11cqw,65px);line-height:1.28}
+.exercise .clue .tiles{--side:min(90px,calc((100cqw - 8px)/var(--cols) - 6px));margin:4px auto}
+.exercise .clue hr{border:0;border-top:2px solid #b2d8ca;margin:5px}
+.exercise .grid{margin:8px auto}
+.exercise .match .cell,.exercise .matrix .cell{font-size:min(64px,calc(58cqw/var(--cols)));line-height:1;padding:0}
+.exercise .matrix .cell{background:#fff9eb;border-radius:10px}
+.exercise .matrix[style*="--cols:3"] .cell{font-size:min(48px,11cqw)}
+.exercise .matrix{max-width:300px}
+.exercise .stack{gap:5px;margin:10px auto}
+.exercise .stack .plain{min-height:44px}
+.exercise.type-9 .clue .tiles{--cols:5!important;--side:min(85px,calc((100cqw - 8px)/var(--cols) - 6px))}
+.exercise.type-11 .tile,.exercise.type-14 .tile,.exercise.type-12 .choices .tile{overflow-wrap:anywhere;line-height:1}
+.exercise .tile.pair{font-size:calc(var(--side)*.39)}
+.exercise s{pointer-events:none}
+.exercise .matrix{max-width:min(275px,33svh)}
+.exercise .matrix .cell{font-size:min(11svh,calc(66cqw/var(--cols)));min-height:0}
+.exercise .matrix[style*="--cols:3"] .cell{font-size:min(4.5svh,10cqw)}
+.exercise .choices[style*="--cols:4"] .tile{font-size:calc(var(--side)*.78)}
+.exercise .choices[style*="--cols:4"] .tile.pair{font-size:calc(var(--side)*.38)}
+.exercise .type-9{line-height:1}
