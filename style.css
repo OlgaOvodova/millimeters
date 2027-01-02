@@ -63,3 +63,14 @@ main:has(.exercise) header{margin-bottom:8px}
 .dayrow .meter{flex:1;margin:0}
 .reportCard small{display:block;margin-top:6px}
 @media(max-width:390px){.summaryBox,.reportCard{padding:12px}.reportFilters{grid-template-columns:1.15fr 1fr 1fr}.comparison{font-size:14px;padding:8px}.scoreline>b:last-child{font-size:17px}}
+.levels h3{margin:0 0 8px}
+.levelHead{display:flex;justify-content:space-between;margin:16px 0 5px;color:#496763;font-size:15px}
+.levelScroll{max-height:54vh;overflow:auto;margin-bottom:10px}
+.levelDay{border-top:1px solid #d5e5dd;padding:10px 0 4px;font-size:15px}
+.levelRow{display:grid;grid-template-columns:1fr 44px 62px;align-items:center;width:100%;border:0;border-radius:10px;box-shadow:none;padding:6px 2px;gap:4px;text-align:center;font-size:18px}
+.levelRow:hover,.levelRow:focus-visible{background:#edf6ef}
+.levelRow strong{background:#fff0ce;border-radius:10px;padding:4px 0}
+.levelRow small{grid-column:1/-1;text-align:left;font-size:13px;font-weight:400}
+.levelRow small:empty{display:none}
+.levelTrack{height:20px;background:#e6eee9;border-radius:6px;overflow:hidden}
+.levelTrack span{display:block;background:#18816e;height:100%;border-radius:6px}

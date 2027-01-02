@@ -304,6 +304,26 @@ function attempt(x){
  const state=x.skip?'Пропущено':x.ok?'Всё верно':x.hit?'Частично':'Не получилось'
  return '<details><summary>'+date(x)+' · '+new Date(x.date).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})+' · '+state+'</summary><p>'+esc(x.g.q||titles[x.t])+'</p><p>Правильный ответ<br><b>'+esc(items(x.g.a))+'</b></p>'+(!x.skip?'<p>'+(manualType(x.t)?'Оценка взрослого':'Ответ')+'<br>'+esc(answer||'Нет ответа')+'</p><small>'+[x.hint&&'Подсказка '+x.hint,x.replays&&'Повторов '+x.replays,x.interrupted&&'После паузы',independent(x)&&'Без помощи',x.raised&&'Уровень повышен'].filter(Boolean).join(' · ')+'</small>':'')+(x.note?'<p>'+esc(x.note)+'</p>':'')+'</details>'
 }
+function difficultyChart(rows,sets){
+ const days=buckets(rows.filter(x=>!x.skip),date)
+ if(!days.length)return ''
+ const id=days[0][0].t
+ const units=['Картинок','Слов','Жестов','Действий','Слогов','Предметов','Клеток','Пар','Пар','Уровень','Уровень','Уровень','Размер','Пар','Картинок','Вариантов']
+ const peak=days.reduce((m,d)=>d.reduce((v,x)=>Math.max(v,x.p.n),m),1)
+ const index=new Map(sets.map((s,i)=>[sig(s[0]),i]))
+ const content=days.map(day=>{
+  const groups=buckets(day,sig)
+  return '<div class="levelDay"><b>'+date(day[0])+'</b>'+groups.map(group=>{
+   const x=group[0],n=x.p.n,solo=group.filter(independent),k=index.get(sig(x))
+   const label=id===12?n+'×'+n:n
+   const score=solo.length?countOK(solo)+'/'+solo.length:'—'
+   const extra=group.length-solo.length
+   const description=describe(x).split(' · ').slice(id===6||id===10||id===11?0:id===12?1:2).join(' · ')
+   return '<button class="levelRow" onclick="which='+k+';stats();document.getElementById(\'levelResults\').scrollIntoView()"><span class="levelTrack"><span style="width:'+100*n/peak+'%"></span></span><b>'+label+'</b><strong>'+score+'</strong><small>'+esc(description)+(extra?' · другие попытки — '+extra:'')+'</small></button>'
+  }).join('')+'</div>'
+ }).join('')
+ return '<section class="panel levels"><h3>Сложность по дням</h3><small>Длина полоски показывает '+(['число картинок','число слов','число жестов','число действий','число слогов','число предметов','число закрашенных клеток','число пар','число пар','уровень узора','номер условия','номер преобразования','размер матрицы','число пар','число картинок','число вариантов'][id])+'. Справа — верные ответы из всех самостоятельных попыток. Например, 5/5 означает, что все пять ответов верны.</small><div class="levelHead"><b>'+units[id]+'</b><b>Верно</b></div><div class="levelScroll">'+content+'</div><small>Нажмите на строку, чтобы увидеть результаты при этих условиях за весь выбранный период.</small></section>'
+}
 function reportDetails(rows){
  const sets=buckets(rows,sig)
  if(!sets.length)return panel('За этот период записей нет.')
@@ -318,7 +338,7 @@ function reportDetails(rows){
  const max=rows.filter(y=>independent(y)&&y.ok).map(y=>y.p.n)
  const detail=a.length&&x.t<7?'<p>В среднем за попытку</p><b>Вспомнила '+avg('hit')+' из '+x.g.a.length+'</b>'+(ordered?'<br>На своём месте — '+avg('pos')+' из '+x.g.a.length:''):''
  const help=done.filter(y=>y.replays||y.hint).length
- return selector+panel('<b>'+esc(describe(x))+'</b>'+meter(a)+changeLine(list)+detail+'<p>Выполнено — '+done.length+' · Пропущено — '+(list.length-done.length)+'</p><small>С подсказкой или повтором — '+help+(done.length?' ('+Math.round(100*help/done.length)+'%)':'')+'</small>')+(chart?panel('<b>Верно без помощи по дням</b>'+chart):'')+(x.t<7?panel('<b>По всем уровням упражнения</b><p>Максимум без помощи — '+(max.length?Math.max(...max):'пока нет')+'<br>Устойчиво — '+(stable.length?Math.max(...stable):'пока нет')+'</p><small>Устойчиво — хотя бы '+db.up+' из последних 10 самостоятельных ответов верны при одинаковых условиях.</small>'):'')+'<h3>Ответы и заметки</h3>'+list.slice().reverse().map(attempt).join('')
+ return difficultyChart(rows,sets)+'<h3 id="levelResults">Результаты на одном уровне</h3>'+selector+panel('<b>'+esc(describe(x))+'</b>'+meter(a)+changeLine(list)+detail+'<p>Выполнено — '+done.length+' · Пропущено — '+(list.length-done.length)+'</p><small>С подсказкой или повтором — '+help+(done.length?' ('+Math.round(100*help/done.length)+'%)':'')+'</small>')+(chart?panel('<b>Верно без помощи по дням</b>'+chart):'')+(x.t<7?panel('<b>По всем уровням упражнения</b><p>Максимум без помощи — '+(max.length?Math.max(...max):'пока нет')+'<br>Устойчиво — '+(stable.length?Math.max(...stable):'пока нет')+'</p><small>Устойчиво — хотя бы '+db.up+' из последних 10 самостоятельных ответов верны при одинаковых условиях.</small>'):'')+'<h3>Ответы и заметки</h3>'+list.slice().reverse().map(attempt).join('')
 }
 function stats(id=reportId){
  if(testing)return view(panel('Тестовые ответы не попадают в статистику. Чтобы посмотреть результаты ребёнка, выйдите из теста.'))
@@ -334,7 +354,7 @@ function stats(id=reportId){
  const last=buckets(log,x=>x.session??x.date)[0],finished=last.filter(x=>!x.skip)
  html+='<section class="summaryBox"><b>Последнее занятие · '+date(last.at(-1))+'</b>'+summaryBox(finished)+'<br><small>Пропущено — '+(last.length-finished.length)+(last.some(x=>x.prize)?' · 🎁 Приз получен':'')+'</small>'+(finished.length?'<hr style="border:0;border-top:1px solid #aacfc0"><small>Верно из самостоятельных попыток</small>'+lastBreakdown(finished):'')+'</section>'
  html+='<h3>За выбранный период</h3><p>Дней занятий — '+unique(rows.map(date)).length+' · Выполнено — '+rows.length+'</p>'
- if(rows.length)html+='<small>Для каждого упражнения показан последний уровень. Полоска показывает долю верных ответов среди самостоятельных на этом уровне. Нажмите на карточку, чтобы увидеть другие уровни и ответы.</small>'+stack(buckets(rows,x=>x.t).map(reportCard).join(''))
+ if(rows.length)html+='<small>Для каждого упражнения показан последний уровень. Полоска показывает долю верных ответов среди самостоятельных на этом уровне. Нажмите на карточку, чтобы увидеть график сложности по дням и ответы.</small>'+stack(buckets(rows,x=>x.t).map(reportCard).join(''))
  if(log.length>rows.length)html+='<details><summary>Пропущенные задания · '+(log.length-rows.length)+'</summary>'+log.filter(x=>x.skip).reverse().map(attempt).join('')+'</details>'
  }else html+=panel('За этот период пока нет записей. Попробуйте выбрать другой период или режим.')
  view(html+'<h3>Наблюдения взрослого</h3>'+primary('Добавить наблюдение','observe()')+db.notes.slice().reverse().map(x=>panel(date(x)+' · '+esc(x.text))).join(''))

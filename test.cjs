@@ -185,6 +185,13 @@ stats(-1);assert(main.innerHTML.includes('Последнее занятие'));a
 stats(0);assert(main.innerHTML.includes('Вспомнила 1,75'));assert(main.innerHTML.includes('Пропущено — 1'))
 ctrl=1;stats(-1);assert(main.innerHTML.includes('0 из 1'));ctrl=0
 db.log.push(fixture(4,1,true,{p:{...oldLog[0].p,n:3}}));stats(0);assert(main.innerHTML.includes('1 из 1'));assert(!main.innerHTML.includes('3 из 4'))
+const levelCases=[...range(5).map(i=>fixture(1,i,true)),...range(5).map(i=>fixture(2,i,true,{p:{...oldLog[0].p,n:4}}))]
+const graph=xs=>difficultyChart(xs,buckets(xs,sig))
+const chartHTML=graph(levelCases)
+assert(chartHTML.includes('width:50%')&&chartHTML.includes('width:100%'))
+assert.equal(chartHTML.match(/<strong>5[/]5/g).length,2)
+assert.equal(graph([...levelCases,fixture(2,7,true)]).match(/class="levelRow"/g).length,3)
+assert.equal(graph([...levelCases,fixture(2,7,true,{skip:true})]).match(/<strong>5[/]5/g).length,2)
 db.log=oldLog;for(let i=0;i<16;i++)stats(i);stats(-1)
 plan(true);finish(true);replay();ans=g.a.slice();finish(false);assert(!independent(db.log.at(-1)));assert(db.log.at(-2).skip);download(false)
 `,ctx)
