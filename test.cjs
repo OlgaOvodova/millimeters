@@ -178,6 +178,14 @@ for(const mode of ['daily','free']){
  assert.equal(p.n,3);assert.equal(db.log.at(-1).p.n,2)
  db.log.splice(-5);db.prefs[0].n=2;delete db.daily
 }
+const oldLog=db.log
+const fixture=(day,i,ok,extra={})=>({...oldLog[0],session:day,date:new Date(2026,1,day,12,i).toISOString(),ok,hit:ok?2:1,pos:ok?2:0,...extra})
+db.log=[fixture(1,1,true),fixture(1,2,false),fixture(2,1,true),fixture(2,2,true),fixture(2,3,true,{hint:1}),fixture(2,4,false,{skip:true}),fixture(3,1,false,{control:true})]
+stats(-1);assert(main.innerHTML.includes('Последнее занятие'));assert(main.innerHTML.includes('3 из 4'));assert(main.innerHTML.includes('50%'));assert(main.innerHTML.includes('100%'))
+stats(0);assert(main.innerHTML.includes('Вспомнила 1,75'));assert(main.innerHTML.includes('Пропущено — 1'))
+ctrl=1;stats(-1);assert(main.innerHTML.includes('0 из 1'));ctrl=0
+db.log.push(fixture(4,1,true,{p:{...oldLog[0].p,n:3}}));stats(0);assert(main.innerHTML.includes('1 из 1'));assert(!main.innerHTML.includes('3 из 4'))
+db.log=oldLog;for(let i=0;i<16;i++)stats(i);stats(-1)
 plan(true);finish(true);replay();ans=g.a.slice();finish(false);assert(!independent(db.log.at(-1)));assert(db.log.at(-2).skip);download(false)
 `,ctx)
 let reload=vm.createContext({...ctx,document:ctx.document})

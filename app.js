@@ -19,7 +19,7 @@ function view(html,back='home()',label='На главную'){stop();main.innerH
 const dog=`<svg viewBox="0 0 260 220" aria-hidden="true"><circle cx="151" cy="127" r="115" fill="#ffdf91"/><path fill="#fffdf3" d="M56 230Q60 139 133 145Q209 148 216 230"/><path stroke="#19826e" stroke-width="19" d="M77 164Q130 195 188 161"/><circle cx="133" cy="188" r="12" fill="#efab3e"/><g transform="rotate(-9 130 106)"><path fill="#934627" d="M105 48Q40 15 20 101Q24 133 70 123L101 87M163 43Q228 20 247 103Q228 136 196 118"/><path fill="#da8346" d="M58 110Q55 34 129 32Q207 32 205 115Q224 170 134 174Q43 171 58 110"/><path fill="#fffdf3" d="M115 33Q130 29 144 34L149 92Q151 108 176 115Q212 164 135 175Q59 164 87 121Q114 105 115 94Z"/><g fill="#302b28"><ellipse cx="93" cy="95" rx="8" ry="11"/><ellipse cx="172" cy="95" rx="8" ry="11"/><path d="M117 122Q113 108 133 109Q157 109 148 124Q132 146 117 122"/></g><path fill="#fa857b" d="M119 143Q132 183 147 143"/><path d="M133 130V138Q118 152 108 138M133 138Q148 152 158 138" stroke="#382a26" stroke-width="4" fill="none" stroke-linecap="round"/></g><path fill="#fff" d="M34 4L39 19L53 24L39 29L34 44L29 29L15 24L29 19Z"/></svg>`
 const icons='🍓 👂 👋 🐕 💬 🦊 🟩 🐴 🎁 🔷 🔎 🪄 🧩 🐾 🌱 🛒'.split(' ')
 function menu(labels,actions,images){return '<div class="stack menu">'+labels.map((x,i)=>btn('<i>'+images[i]+'</i>'+x,actions[i])).join('')+'</div>'}
-function home(){view((testing?'<p>Ответы и изменения настроек не сохраняются.</p>':btn('Тестирует взрослый','toggleTesting()','wide'))+'<div class="hero" style="margin-top:12px">'+dog+'<h1>Занятие<br>на сегодня</h1><small>Около 10 минут</small><br>'+btn('Начать →','daily()','primary')+'</div>'+(db.daily?primary('Продолжить занятие · '+(db.daily.i+1)+' из '+db.daily.ids.length,'resume()'):'')+menu(['Тренировка памяти','Логические задачи','Контрольное занятие','Мои результаты','Настройки'],['catalog(0)','catalog(7)','control()','stats()','settings()'],['🧠','🧩','📋','📊','⚙️'])+'<div class="center"><a href="guide.html">Памятка для взрослого</a></div>','')}
+function home(){view((testing?'<p>Ответы и изменения настроек не сохраняются.</p>':btn('Тестирует взрослый','toggleTesting()','wide'))+'<div class="hero" style="margin-top:12px">'+dog+'<h1>Занятие<br>на сегодня</h1><small>Около 10 минут</small><br>'+btn('Начать →','daily()','primary')+'</div>'+(db.daily?primary('Продолжить занятие · '+(db.daily.i+1)+' из '+db.daily.ids.length,'resume()'):'')+menu(['Тренировка памяти','Логические задачи','Контрольное занятие','Мои результаты','Настройки'],['catalog(0)','catalog(7)','control()','stats(-1)','settings()'],['🧠','🧩','📋','📊','⚙️'])+'<div class="center"><a href="guide.html">Памятка для взрослого</a></div>','')}
 function catalog(start){let ids=range(start?9:7).map(i=>start+i);view('<h2>'+(start?'Логические задачи':'Тренировка памяти')+'</h2>'+menu(ids.map(i=>titles[i]),ids.map(i=>'begin(['+i+'])'),ids.map(i=>icons[i])))}
 function daily(){view('<h2>Как будем заниматься?</h2>'+stack((db.daily?primary('Продолжить с места остановки','resume()'):'')+btn('🐶 Вместе со взрослым','plan(false)')+btn('🐴 Самостоятельно','plan(true)'))+'<p>Сегодня 4 блока по 4–5 заданий. Можно остановиться в любой момент.</p>')}
 function progressLabel(){
@@ -251,19 +251,94 @@ function control(){view('<h2>Контрольное занятие</h2><p>Сох
 function addPlan(){if(selected===4&&db.prefs[4].mode===3)return alert("Для контроля выберите измерительный режим слогов.");let name=prompt('Название набора',titles[selected]+' · '+db.prefs[selected].n);if(!name)return;db.plans.push({name,ids:Array(Math.min(30,Math.max(1,Math.floor(+document.querySelector('#count').value)))).fill(selected),prefs:clone(db.prefs)});save();control()}
 function startControl(i){let x=db.plans[i];begin(x.ids,'control',x.prefs)}
 const date=x=>new Date(x.date).toLocaleDateString('ru-RU')
-let period=3,ctrl=0,which=0
-function describe(x){let v=x.p;return 'Объём '+v.n+' · '+(x.t<7?'показ '+v.show+' с · интервал '+v.gap+' с · пауза '+v.delay+' с · ':'')+(['вместе|по очереди','односложные|двусложные|смешанные','','','на слух|накопление|исчезновение|обучение','исчезло|появилось|замена|перестановка'][x.t]?.split('|')[v.mode]||'')+(x.t===6?grids[v.grid].join('×'):'')+(manualType(x.t)?x.audio?' · голос':' · взрослый':'')+(x.t===0?' · лишних '+v.extra:'')}
+let period=3,ctrl=0,which=0,reportId=-1
 const manualType=i=>i>=1&&i<=4
-function stats(){if(testing)return view(panel('Тестовые ответы не попадают в статистику. Чтобы посмотреть результаты ребёнка, выйдите из теста.'))
-let since=new Date();since.setHours(0,0,0,0);since.setDate(since.getDate()-[6,29,89,99999][period])
-let all=db.log.filter(x=>x.t===selected&&+x.control===ctrl&&new Date(x.date)>=since&&!x.skip),keys=unique(all.map(sig).reverse());if(!keys[which])which=0
-let list=all.filter(x=>sig(x)===keys[which]),a=list.filter(independent),pct=(arr,k)=>arr.length?Math.round(arr.filter(k).length*100/arr.length)+'%':'—',avg=k=>a.length?(a.reduce((s,x)=>s+x[k],0)/a.length).toFixed(2):'—'
-let days=unique(list.map(date)),pickFilter=(keyName,opts,val)=>'<select class="wide" onchange="'+keyName+'=+this.value;'+(keyName==='which'?'':'which=0;')+'stats()">'+options(opts,val)+'</select>'
-let groups=keys.map(k=>all.filter(x=>sig(x)===k&&independent(x))),max=arr=>Math.max(0,...arr.map(x=>x.p.n))||'—'
-let body=panel('Дней занятий по упражнению · '+unique(all.map(date)).length+'<p>Максимальный объём · '+max(all.filter(x=>independent(x)&&x.ok))+'<br>Устойчивый объём · '+max(groups.filter(l=>trend(l)>0).flat())+'</p><small>Устойчивый результат — от '+db.up+' из 10 в одних условиях. Ниже показан один набор параметров.</small>')
-if(list.length)body+=panel('<b>Без помощи · '+a.length+' из '+list.length+'</b><h2>'+pct(a,x=>x.ok)+' полностью верно</h2>В среднем вспомнила · '+avg('hit')+'<br>На своих местах · '+avg('pos')+'<br>С подсказкой или повтором · '+pct(list,x=>x.hint||x.replays)+'<div class="chart">'+days.map(d=>{let l=a.filter(x=>date(x)===d),v=pct(l,x=>x.ok);return '<div class="bar">'+v+'<div style="height:'+(parseInt(v)||1)+'px"></div>'+d.slice(0,5)+'<br>'+l.length+' поп.</div>'}).join('')+'</div><details><summary>Все параметры</summary><p>'+esc(JSON.stringify(list[0].p))+'</p></details>')+list.slice(-20).reverse().map(x=>'<details><summary>'+date(x)+' · '+x.pos+'/'+x.g.a.length+(independent(x)?'':' · с поддержкой / обучение')+'</summary><p>'+esc(x.g.a.join(' · '))+'</p>Ответ · '+esc(x.answer.join(' · '))+'<p>'+esc(x.note)+'</p></details>').join('')
-else body=panel('Пока нет попыток за этот период.')
-view('<h2>Мои результаты</h2>'+stack(pickFilter('selected',titles,selected)+pickFilter('ctrl',['Тренировка','Контроль'],ctrl)+pickFilter('period',['Неделя','30 дней','90 дней','Всё время'],period)+(keys.length?pickFilter('which',keys.map((k,i)=>(i+1)+'. '+describe(all.find(x=>sig(x)===k))),which):''))+body+primary('Добавить наблюдение','observe()')+db.notes.slice().reverse().map(x=>panel(date(x)+' · '+esc(x.text))).join(''))}
+const countOK=xs=>xs.filter(x=>x.ok).length
+const fraction=xs=>countOK(xs)+' из '+xs.length
+const ratio=xs=>xs.length?Math.round(countOK(xs)*100/xs.length):null
+function lastBreakdown(rows){
+ return buckets(rows,x=>x.t).reverse().map(group=>{
+ const id=group[0].t,a=group.filter(independent)
+ return '<div class="dayrow"><span>'+icons[id]+' '+titles[id]+'</span><b style="white-space:nowrap">'+(a.length?fraction(a):'—')+'</b></div>'
+ }).join('')
+}
+function levelName(x){
+ const {t,p:v}=x,n=v.n
+ const unit=['Картинок','Слов','Жестов','Действий','Слогов','Предметов','Клеток','Пар','Пар','Уровень','Условие','Преобразование','Матрица','Пар','Картинок','Вариантов'][t]
+ if(t===6)return 'Поле '+grids[v.grid].join('×')+' · клеток '+n
+ if(t===12)return 'Матрица '+n+'×'+n
+ if(t===10)return ['Цвет','Форма','Цвет и форма','Другой цвет','Другой цвет и форма'][n-1]
+ if(t===11)return ['Размер','Цвет','Количество','Направление'][n-1]
+ return unit+' · '+n
+}
+function describe(x){
+ const {t,p:v}=x,mode=['Вместе|По очереди','Один слог|Два слога|Смешанные слова','','','На слух|Слоги вместе|С исчезновением|Обучение','Исчезновение|Появление|Замена|Перестановка'][t]?.split('|')[v.mode]
+ return [levelName(x),mode,manualType(t)&&(x.audio?'Озвучивание':'Со взрослым'),[0,2,5,6].includes(t)&&'показ '+v.show+' с',((t===0&&v.mode)||(t>0&&t<5))&&'интервал '+Number(v.gap.toFixed(1))+' с',t<7&&'пауза '+v.delay+' с',t===0&&'лишних '+v.extra,t===1&&v.twice&&'два показа',t===2&&'набор из '+v.pool,t===3&&(v.long?'длинные команды':'короткие команды'),t===3&&v.items.length&&v.items.map(j=>props[j]).join(', '),t===5&&'изменений '+v.changes,(t===0||t===2)&&v.repeat&&'возможны повторы'].filter(Boolean).join(' · ')
+}
+function meter(rows){
+ if(!rows.length)return '<small>Самостоятельных ответов пока нет</small>'
+ return '<div class="scoreline"><span>Верно без помощи</span><b>'+fraction(rows)+'</b></div><div class="meter"><div style="width:'+ratio(rows)+'%"></div></div>'
+}
+function buckets(xs,keyFn){
+ const groups=new Map()
+ for(const x of xs){const k=keyFn(x);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(x)}
+ return [...groups.values()].sort((a,b)=>Date.parse(b.at(-1).date)-Date.parse(a.at(-1).date))
+}
+function changeLine(rows){
+ const days=buckets(rows.filter(independent),date)
+ if(days.length<2)return '<small>Для сравнения нужны самостоятельные ответы в разные дни.</small>'
+ return '<div class="comparison">'+[days[1],days[0]].map(d=>'<span>'+date(d[0])+'<br><b>'+fraction(d)+'</b> · '+ratio(d)+'%</span>').join('<span>→</span>')+'</div>'
+}
+function summaryBox(rows){
+ const a=rows.filter(independent),help=rows.filter(x=>x.hint||x.replays)
+ return '<div class="totals">'+[[rows.length,'выполнено'],[a.length,'без помощи'],[countOK(a),'верно без помощи']].map(([n,s])=>'<div><strong>'+n+'</strong>'+s+'</div>').join('')+'</div><small>С подсказкой или повтором — '+help.length+'</small>'
+}
+function reportCard(rows){
+ const latest=buckets(rows,sig)[0],x=latest.at(-1),a=latest.filter(independent)
+ return btn('<div class="scoreline"><b>'+icons[x.t]+' '+titles[x.t]+'</b><span>›</span></div><small>'+esc(levelName(x))+' · '+date(x)+'</small>'+meter(a)+changeLine(latest),'stats('+x.t+')','reportCard')
+}
+function attempt(x){
+ const pretty=v=>x.t===6?'ряд '+(Math.floor(v/grids[x.p.grid][1])+1)+', место '+(v%grids[x.p.grid][1]+1):String(v).replace(/^small/,'маленькая ')
+ const items=xs=>xs.map((v,i)=>x.g.kind==='table'?x.g.b[i]+' → '+v:pretty(v)).join(' · ')
+ const answer=manualType(x.t)?x.answer.map((v,i)=>x.g.a[i]+' — '+['не вспомнила','вспомнила','на месте'][v]).join(', '):items(x.answer)
+ const state=x.skip?'Пропущено':x.ok?'Всё верно':x.hit?'Частично':'Не получилось'
+ return '<details><summary>'+date(x)+' · '+new Date(x.date).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})+' · '+state+'</summary><p>'+esc(x.g.q||titles[x.t])+'</p><p>Правильный ответ<br><b>'+esc(items(x.g.a))+'</b></p>'+(!x.skip?'<p>'+(manualType(x.t)?'Оценка взрослого':'Ответ')+'<br>'+esc(answer||'Нет ответа')+'</p><small>'+[x.hint&&'Подсказка '+x.hint,x.replays&&'Повторов '+x.replays,x.interrupted&&'После паузы',independent(x)&&'Без помощи',x.raised&&'Уровень повышен'].filter(Boolean).join(' · ')+'</small>':'')+(x.note?'<p>'+esc(x.note)+'</p>':'')+'</details>'
+}
+function reportDetails(rows){
+ const sets=buckets(rows,sig)
+ if(!sets.length)return panel('За этот период записей нет.')
+ if(!sets[which])which=0
+ const list=sets[which],x=list.at(-1),done=list.filter(y=>!y.skip),a=done.filter(independent)
+ const selector=sets.length>1?'<label>Условия задания<select class="wide" onchange="which=+this.value;stats()">'+options(sets.map(d=>describe(d[0])+' · попыток '+d.length),which)+'</select></label>':''
+ const avg=k=>(a.reduce((s,y)=>s+y[k],0)/a.length).toLocaleString('ru-RU',{maximumFractionDigits:2})
+ const ordered=x.g.kind==='order'
+ const days=buckets(a,date)
+ const chart=days.map(d=>'<div class="dayrow"><small>'+date(d[0])+'</small><div class="meter"><div style="width:'+ratio(d)+'%"></div></div><b>'+fraction(d)+'</b></div>').join('')
+ const stable=sets.filter(group=>trend(group)>0).map(group=>group[0].p.n)
+ const max=rows.filter(y=>independent(y)&&y.ok).map(y=>y.p.n)
+ const detail=a.length&&x.t<7?'<p>В среднем за попытку</p><b>Вспомнила '+avg('hit')+' из '+x.g.a.length+'</b>'+(ordered?'<br>На своём месте — '+avg('pos')+' из '+x.g.a.length:''):''
+ const help=done.filter(y=>y.replays||y.hint).length
+ return selector+panel('<b>'+esc(describe(x))+'</b>'+meter(a)+changeLine(list)+detail+'<p>Выполнено — '+done.length+' · Пропущено — '+(list.length-done.length)+'</p><small>С подсказкой или повтором — '+help+(done.length?' ('+Math.round(100*help/done.length)+'%)':'')+'</small>')+(chart?panel('<b>Верно без помощи по дням</b>'+chart):'')+(x.t<7?panel('<b>По всем уровням упражнения</b><p>Максимум без помощи — '+(max.length?Math.max(...max):'пока нет')+'<br>Устойчиво — '+(stable.length?Math.max(...stable):'пока нет')+'</p><small>Устойчиво — хотя бы '+db.up+' из последних 10 самостоятельных ответов верны при одинаковых условиях.</small>'):'')+'<h3>Ответы и заметки</h3>'+list.slice().reverse().map(attempt).join('')
+}
+function stats(id=reportId){
+ if(testing)return view(panel('Тестовые ответы не попадают в статистику. Чтобы посмотреть результаты ребёнка, выйдите из теста.'))
+ if(id!==reportId)which=0
+ reportId=id
+ const start=new Date();start.setHours(0,0,0,0);start.setDate(start.getDate()-[6,29,89,99999][period])
+ const log=db.log.filter(x=>+x.control===ctrl&&new Date(x.date)>=start).sort((a,b)=>Date.parse(a.date)-Date.parse(b.date))
+ const rows=log.filter(x=>!x.skip)
+ const filters='<div class="reportFilters">'+['Тренировка','Контроль'].map((name,i)=>btn(name,'ctrl='+i+';which=0;stats()',ctrl===i?'sel':'')).join('')+'<select aria-label="Период" onchange="period=+this.value;which=0;stats()">'+options(['7 дней','30 дней','90 дней','Всё время'],period)+'</select></div>'
+ let html='<h2>'+(id<0?'Мои результаты':icons[id]+' '+titles[id])+'</h2>'+filters
+ if(id>=0)return view(html+reportDetails(log.filter(x=>x.t===id)),'stats(-1)','Все результаты')
+ if(log.length){
+ const last=buckets(log,x=>x.session??x.date)[0],finished=last.filter(x=>!x.skip)
+ html+='<section class="summaryBox"><b>Последнее занятие · '+date(last.at(-1))+'</b>'+summaryBox(finished)+'<br><small>Пропущено — '+(last.length-finished.length)+(last.some(x=>x.prize)?' · 🎁 Приз получен':'')+'</small>'+(finished.length?'<hr style="border:0;border-top:1px solid #aacfc0"><small>Верно из самостоятельных попыток</small>'+lastBreakdown(finished):'')+'</section>'
+ html+='<h3>За выбранный период</h3><p>Дней занятий — '+unique(rows.map(date)).length+' · Выполнено — '+rows.length+'</p>'
+ if(rows.length)html+='<small>Для каждого упражнения показан последний уровень. Полоска показывает долю верных ответов среди самостоятельных на этом уровне. Нажмите на карточку, чтобы увидеть другие уровни и ответы.</small>'+stack(buckets(rows,x=>x.t).map(reportCard).join(''))
+ if(log.length>rows.length)html+='<details><summary>Пропущенные задания · '+(log.length-rows.length)+'</summary>'+log.filter(x=>x.skip).reverse().map(attempt).join('')+'</details>'
+ }else html+=panel('За этот период пока нет записей. Попробуйте выбрать другой период или режим.')
+ view(html+'<h3>Наблюдения взрослого</h3>'+primary('Добавить наблюдение','observe()')+db.notes.slice().reverse().map(x=>panel(date(x)+' · '+esc(x.text))).join(''))
+}
 function observe(){let text=prompt('Что получилось в повседневной жизни?');if(text){db.notes.push({date:new Date().toISOString(),text});save();stats()}}
 function download(csv){if(testing)return
 let rows=[['Дата','Упражнение','Контроль','Параметры','Задание','Верно','Ответ','Вспомнила','Позиции','Полностью','Повторы','Подсказка','Пропуск','Заметка','Самостоятельно'],...db.log.map(x=>[x.date,titles[x.t],x.control,JSON.stringify(x.p),JSON.stringify(x.g),x.g.a,JSON.stringify(x.answer),x.hit,x.pos,x.ok,x.replays,x.hint,x.skip,x.note,independent(x)])]
