@@ -114,20 +114,37 @@ for(const mode of ['daily','free','control']){
  if(mode==='daily'){ans=g.a.slice();finish(false);next();assert(main.innerHTML.includes('Начать'));db.log.pop();delete db.daily}
  db.log.pop()
 }
-for(const delta of [0,1,2,-1,-2]){
+for(const delta of [0,-1,-2]){
  db.prefs[0].n=4
  begin([0,0,0,0,0,1],'daily')
  for(let j=0;j<5;j++){
-  ans=delta<0?[]:g.a.slice();finish(false)
+  ans=[];finish(false)
   if(j<4){assert(!main.innerHTML.includes('Дальше'));timer.fn()}
  }
  assert.equal(db.prefs[0].n,4)
- assert(main.innerHTML.includes(delta<0?'Упростить на 2':'Усложнить на 2'))
+ assert(main.innerHTML.includes('Упростить на 2'))
  assert(main.innerHTML.includes('Оставить как есть'))
  applyChoice(delta);assert.equal(db.prefs[0].n,4+delta);assert.equal(t,1)
  db.log.splice(-5);delete db.daily
 }
 db.prefs[0].n=2
+plan(true);const original=localStorage.getItem(key)
+toggleTesting();assert(testing);assert(!db.daily)
+for(const mode of ['daily','free','control']){
+ begin(Array(6).fill(0),mode)
+ for(let j=0;j<5;j++){ans=g.a.slice();finish(false);if(mode==='control')next();else timer.fn()}
+ assert.equal(db.log.length,0);assert.equal(db.prefs[0].n,2)
+}
+db.prefs[0].n=7;save();assert.equal(localStorage.getItem(key),original)
+toggleTesting();assert(db.daily);assert.equal(db.prefs[0].n,2)
+delete db.daily
+db.log[0].trainingV11=false
+for(const mode of ['daily','free']){
+ begin(Array(6).fill(0),mode)
+ for(let j=0;j<5;j++){ans=g.a.slice();finish(false);assert.equal(db.prefs[0].n,j===4?3:2);timer.fn()}
+ assert.equal(p.n,3);assert.equal(db.log.at(-1).p.n,2)
+ db.log.splice(-5);db.prefs[0].n=2;delete db.daily
+}
 plan(true);finish(true);replay();ans=g.a.slice();finish(false);assert(!independent(db.log.at(-1)));assert(db.log.at(-2).skip);download(false)
 `,ctx)
 let reload=vm.createContext({...ctx,document:ctx.document})

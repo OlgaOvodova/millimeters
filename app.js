@@ -1,14 +1,25 @@
 const main=document.querySelector('main'),key='millimeters-v1',fresh=()=>({prefs:titles.map((_,t)=>defaults(t)),log:[],plans:[],notes:[],auto:true,voice:true,up:8,down:4}),clone=structuredClone
 let db=JSON.parse(localStorage.getItem(key)||'null')||fresh(),run,task,g,t,p,ans,marks,epoch=0,filter={},selected=0
-function save(){try{localStorage.setItem(key,JSON.stringify(db))}catch{alert('Не удалось сохранить данные. Выгрузите JSON из настроек.')}}
+const testKey=key+'-adult'
+let testing=window.sessionStorage?.getItem(testKey)==='yes',sandboxLog=[]
+function practiceCopy(source){return {...fresh(),prefs:clone(source.prefs),plans:clone(source.plans),voice:source.voice,auto:false}}
+if(testing)db=practiceCopy(db)
+function toggleTesting(){
+ if(testing)db=JSON.parse(localStorage.getItem(key)||'null')||fresh()
+ else db=practiceCopy(db)
+ testing=!testing
+ window.sessionStorage?.setItem(testKey,testing?'yes':'no')
+ sandboxLog=[];run=task=g=undefined;selected=0;home()
+}
+function save(){if(testing)return;try{localStorage.setItem(key,JSON.stringify(db))}catch{alert('Не удалось сохранить данные. Выгрузите JSON из настроек.')}}
 const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const btn=(label,fn,cls='')=>'<button class="'+cls+'" onclick="'+fn+'">'+label+'</button>',primary=(x,f)=>btn(x,f,'primary wide'),stack=s=>'<div class="stack">'+s+'</div>',panel=s=>'<section class="panel">'+s+'</section>',options=(arr,v)=>arr.map((x,i)=>'<option value="'+i+'" '+(i==v?'selected':'')+'>'+esc(x)+'</option>').join('')
 function stop(){epoch++;window.speechSynthesis?.cancel()}
-function view(html,back='home()',label='На главную'){stop();main.innerHTML='<header><span><span class="logo">〽</span> Миллиметры</span>'+ (back?btn(label,back,'plain'):'<small>🐾</small>')+'</header>'+html;window.scrollTo(0,0)}
+function view(html,back='home()',label='На главную'){stop();main.innerHTML='<header><span><span class="logo">〽</span> Миллиметры</span>'+ (back?btn(label,back,'plain'):'<small>🐾</small>')+'</header>'+(testing?'<div class="directions row"><b>Тестирует взрослый</b>'+btn('Выйти из теста','toggleTesting()','plain')+'</div>':'')+html;window.scrollTo(0,0)}
 const dog=`<svg viewBox="0 0 260 220" aria-hidden="true"><circle cx="151" cy="127" r="115" fill="#ffdf91"/><path fill="#fffdf3" d="M56 230Q60 139 133 145Q209 148 216 230"/><path stroke="#19826e" stroke-width="19" d="M77 164Q130 195 188 161"/><circle cx="133" cy="188" r="12" fill="#efab3e"/><g transform="rotate(-9 130 106)"><path fill="#934627" d="M105 48Q40 15 20 101Q24 133 70 123L101 87M163 43Q228 20 247 103Q228 136 196 118"/><path fill="#da8346" d="M58 110Q55 34 129 32Q207 32 205 115Q224 170 134 174Q43 171 58 110"/><path fill="#fffdf3" d="M115 33Q130 29 144 34L149 92Q151 108 176 115Q212 164 135 175Q59 164 87 121Q114 105 115 94Z"/><g fill="#302b28"><ellipse cx="93" cy="95" rx="8" ry="11"/><ellipse cx="172" cy="95" rx="8" ry="11"/><path d="M117 122Q113 108 133 109Q157 109 148 124Q132 146 117 122"/></g><path fill="#fa857b" d="M119 143Q132 183 147 143"/><path d="M133 130V138Q118 152 108 138M133 138Q148 152 158 138" stroke="#382a26" stroke-width="4" fill="none" stroke-linecap="round"/></g><path fill="#fff" d="M34 4L39 19L53 24L39 29L34 44L29 29L15 24L29 19Z"/></svg>`
 const icons='🍓 👂 👋 🐕 💬 🦊 🟩 🐴 🎁 🔷 🔎 🪄 🧩 🐾 🌱 🛒'.split(' ')
 function menu(labels,actions,images){return '<div class="stack menu">'+labels.map((x,i)=>btn('<i>'+images[i]+'</i>'+x,actions[i])).join('')+'</div>'}
-function home(){view('<div class="hero">'+dog+'<h1>Занятие<br>на сегодня</h1><small>Около 10 минут</small><br>'+btn('Начать →','daily()','primary')+'</div>'+(db.daily?primary('Продолжить занятие · '+(db.daily.i+1)+' из '+db.daily.ids.length,'resume()'):'')+menu(['Тренировка памяти','Логические задачи','Контрольное занятие','Мои результаты','Настройки'],['catalog(0)','catalog(7)','control()','stats()','settings()'],['🧠','🧩','📋','📊','⚙️'])+'<div class="center"><a href="guide.html">Памятка для взрослого</a></div>','')}
+function home(){view((testing?'<p>Ответы и изменения настроек не сохраняются.</p>':btn('Тестирует взрослый','toggleTesting()','wide'))+'<div class="hero" style="margin-top:12px">'+dog+'<h1>Занятие<br>на сегодня</h1><small>Около 10 минут</small><br>'+btn('Начать →','daily()','primary')+'</div>'+(db.daily?primary('Продолжить занятие · '+(db.daily.i+1)+' из '+db.daily.ids.length,'resume()'):'')+menu(['Тренировка памяти','Логические задачи','Контрольное занятие','Мои результаты','Настройки'],['catalog(0)','catalog(7)','control()','stats()','settings()'],['🧠','🧩','📋','📊','⚙️'])+'<div class="center"><a href="guide.html">Памятка для взрослого</a></div>','')}
 function catalog(start){let ids=range(start?9:7).map(i=>start+i);view('<h2>'+(start?'Логические задачи':'Тренировка памяти')+'</h2>'+menu(ids.map(i=>titles[i]),ids.map(i=>'begin(['+i+'])'),ids.map(i=>icons[i])))}
 function daily(){view('<h2>Как будем заниматься?</h2>'+stack((db.daily?primary('Продолжить с места остановки','resume()'):'')+btn('🐶 Вместе со взрослым','plan(false)')+btn('🐴 Самостоятельно','plan(true)'))+'<p>Сегодня 4 блока по 4–5 заданий. Можно остановиться в любой момент.</p>')}
 function progressLabel(){
@@ -26,7 +37,7 @@ function begin(ids,type='free',prefs=db.prefs){run={ids,type,prefs:clone(prefs),
 function resume(){run=db.daily;if(run.task){task=run.task;task.interrupted=!!task.started||task.t>=7;openTask()}else next()}
 function checkpoint(){if(run.type==='daily'){db.daily=run;save()}}
 function next(autoAudio){if(run.i>=run.ids.length){if(run.type==='daily'){delete db.daily;save()}view('<h2>Занятие завершено!</h2><p class="big">🐶 🐾</p>'+primary('На главную','home()'));return}
-let id=run.ids[run.i];task=run.task={t:id,p:run.prefs[id],seed:crypto.getRandomValues(new Uint32Array(1))[0],control:run.type==='control',session:run.id,replays:0,hint:0,note:''};let previous=db.log.filter(x=>x.t===id&&x.control===task.control).slice(-3).map(x=>JSON.stringify([x.g.a,x.g.b]));for(let j=0;j<20;j++){let z=generate(id,task.p,task.seed);if(!previous.includes(JSON.stringify([z.a,z.b])))break;task.seed=crypto.getRandomValues(new Uint32Array(1))[0]}checkpoint();openTask(autoAudio)}
+let id=run.ids[run.i];task=run.task={t:id,p:run.prefs[id],seed:crypto.getRandomValues(new Uint32Array(1))[0],control:run.type==='control',session:run.id,replays:0,hint:0,note:''};let previous=(testing?sandboxLog:db.log).filter(x=>x.t===id&&x.control===task.control).slice(-3).map(x=>JSON.stringify([x.g.a,x.g.b]));for(let j=0;j<20;j++){let z=generate(id,task.p,task.seed);if(!previous.includes(JSON.stringify([z.a,z.b])))break;task.seed=crypto.getRandomValues(new Uint32Array(1))[0]}checkpoint();openTask(autoAudio)}
 const manual=()=>t>=1&&t<=4
 function openTask(autoAudio){({t,p}=task);
 const sameBlock=run.i>0&&run.ids[run.i-1]===t
@@ -121,10 +132,22 @@ function prizeCard(){
  return '<section class="prize" role="status"><div class="prize-art" aria-hidden="true">🎁</div><h2>Получи приз!</h2></section>'
 }
 function dailyOffer(rec){
- if(!db.auto||rec.skip||sig(rec)!==sig({...rec,p:db.prefs[t]}))return ''
- const five=db.log.filter(x=>x.dailyTrial&&x.t===t).slice(-5)
- if(five.length!==5||five.some(x=>x.offered||x.skip||x.ok!==rec.ok||sig(x)!==sig(rec)))return ''
- const sign=rec.ok?1:-1
+ if(testing||rec.control||!db.auto||rec.skip||sig(rec)!==sig({...rec,p:db.prefs[t]}))return ''
+ const five=db.log.filter(x=>!x.control&&x.t===t).slice(-5)
+ if(five.length!==5||five.some(x=>!x.trainingV11||x.offered||x.skip||x.ok!==rec.ok||sig(x)!==sig(rec)))return ''
+ if(rec.ok){
+  if(!five.every(independent))return ''
+  const v=clone(p)
+  if(v.n<limits(t,v)[1]&&!(t===6&&v.n===limits(t,v)[1]-1))v.n++
+  else if(t===6&&v.grid<grids.length-1)v.grid++
+  else return ''
+  rec.raised=true
+  db.prefs[t]=v
+  run.prefs[t]=clone(v)
+  if(run.type==='free'&&db.daily)db.daily.prefs[t]=clone(v)
+  return ''
+ }
+ const sign=-1
  let [lo,hi]=limits(t,p)
  if(t===5)lo=Math.max(lo,p.mode===3?p.changes*2:p.changes+(p.mode===0?1:0))
  const steps=[1,2].filter(k=>p.n+sign*k>=lo&&p.n+sign*k<=hi)
@@ -135,19 +158,21 @@ function dailyOffer(rec){
 }
 function applyChoice(delta){
  if(delta){db.prefs[t].n=p.n+delta;normalize(t);run.prefs[t]=clone(db.prefs[t]);save()}
- next()
+ if(run.type==='free')next(Boolean(task.audio));else next()
 }
 function finish(skip,adultScore){
 let rec={...task,date:new Date().toISOString(),g,answer:clone(ans),skip,...(skip?{}:adultScore||score(g,ans))}
-rec.prize=earnsPrize(run,db.log,rec)
+const history=testing?sandboxLog:db.log
+rec.prize=earnsPrize(run,history,rec)
+rec.trainingV11=!testing&&!rec.control&&db.auto
 rec.dailyTrial=run.type==='daily'
-db.log.push(rec)
-const offer=rec.dailyTrial?dailyOffer(rec):''
+history.push(rec)
+const offer=dailyOffer(rec)
+const raised=rec.raised?'<p>🐾 Сложнее на 1 миллиметр</p>':''
 run.i++;delete run.task;if(run.type==='daily'&&run.i===run.ids.length)delete db.daily;else checkpoint();save()
 let free=run.type==='free',last=run.i===run.ids.length
 let s=skip?'Пропущено':task.control?'Ответ записан':rec.ok?'Отлично! 🐾':'Спасибо за старание!'
 let more=free?'':rec.prize?'':primary(last?'Завершить занятие':run.type==='daily'&&run.ids[run.i]!==t?'Дальше · '+titles[run.ids[run.i]]+' →':'Дальше →','next()')
-if(free&&db.auto&&independent(rec)&&sig(rec)===sig({...rec,p:db.prefs[t]})){let d=trend(db.log.filter(x=>x.t===t&&!x.control&&sig(x)===sig(rec)));let [lo,hi]=limits(t,p);if(d&&p.n+d>=lo&&p.n+d<=hi)more+=btn('Для взрослого · '+(d>0?'усложнить':'упростить')+' до '+(p.n+d),'adapt('+d+')')}
 const inside=rec.dailyTrial&&!last&&run.ids[run.i]===t
 if(free||inside||offer){
  if(free){run.i=0;run.suggestion=more}
@@ -157,12 +182,11 @@ if(free||inside||offer){
    t===6?grid(true):g.kind==='table'?g.b.map((x,i)=>'<div class="big">'+x+' → '+g.a[i]+'</div>').join(''):tiles(g.a)
  const result=rec.ok?'<h2>✓ Верно!</h2><div class="big">🐾</div>':
    '<h2>Посмотрим вместе</h2>'+panel('<b>Правильный ответ</b>'+solution)
- view('<div class="center" role="status">'+(rec.prize?prizeCard():'')+result+offer+'</div>')
+ view('<div class="center" role="status">'+(rec.prize?prizeCard():'')+result+raised+offer+'</div>')
  if(!offer)later(()=>next(audio),rec.ok?1.4:Math.max(3,g.a.length*.7))
  return
 }
-view('<div class="center">'+(rec.prize?prizeCard():'')+'<h2>'+s+'</h2>'+(!skip&&!task.control&&!rec.ok&&!manual()?panel('<small>Посмотрим вместе</small>'+ (t===6?grid(true):g.kind==='table'?g.b.map((x,i)=>x+' → '+g.a[i]).join('　'):tiles(g.a))):'')+stack(rec.prize?primary('На главную','home()'):more+btn('На главную','home()'))+'</div>',rec.prize?'':'home()')}
-function adapt(d){db.prefs[t].n+=d;normalize(t);save();if(run.type==="daily"){run.prefs[t]=clone(db.prefs[t]);next()}else begin([t])}
+view('<div class="center">'+(rec.prize?prizeCard():'')+'<h2>'+s+'</h2>'+raised+(!skip&&!task.control&&!rec.ok&&!manual()?panel('<small>Посмотрим вместе</small>'+ (t===6?grid(true):g.kind==='table'?g.b.map((x,i)=>x+' → '+g.a[i]).join('　'):tiles(g.a))):'')+stack(rec.prize?primary('На главную','home()'):more+btn('На главную','home()'))+'</div>',rec.prize?'':'home()')}
 function limits(i,v){return [[1,10],[1,10],[1,v.repeat?8:Math.min(8,v.pool)],[1,6],[2,4],[2,8],[1,grids[v.grid].reduce((x,y)=>x*y)],[2,4],[2,4],[1,6],[1,5],[1,4],[2,3],[2,4],[3,3],[2,4]][i]}
 function normalize(i){let v=db.prefs[i],[l,u]=limits(i,v);v.n=Math.max(l,Math.min(u,v.n));v.changes=Math.min(v.changes,v.mode===3?Math.floor(v.n/2):v.mode===0?v.n-1:v.n)}
 function change(k,v){db.prefs[selected][k]=v;normalize(selected);save();form()}
@@ -183,7 +207,7 @@ s+=({9:'AB · AAB · ABB · ABC · четыре цвета · цвет и фор
 document.querySelector('#form').innerHTML=s}
 function toggleItem(j){let a=db.prefs[selected].items;change('items',a.includes(j)?a.filter(x=>x!==j):[...a,j])}
 const selector=()=>'<select class="wide" onchange="selected=+this.value;form()">'+options(titles,selected)+'</select><div id="form"></div>'
-function settings(){view('<h2>Настройки</h2>'+panel(selector())+panel(['voice','auto'].map((k,i)=>'<label>'+['Местный русский голос','Предлагать смену уровня'][i]+'<input type="checkbox" '+(db[k]?'checked':'')+' onchange="db.'+k+'=this.checked;save()"></label>').join('')+'<small>'+(voice()?esc(voice().name):'Русский голос не найден. Читает взрослый.')+'</small><label>Повысить при<select onchange="db.up=+this.value+6;save()">'+options([6,7,8,9,10],db.up-6)+'</select></label><label>Снизить при результате ≤<select onchange="db.down=+this.value;save()">'+options(range(6),db.down)+'</select></label>')+panel('<h3>Данные на этом устройстве</h3>'+stack(btn('Скачать копию JSON','download(false)')+'<label class="file">Загрузить JSON<input hidden type="file" accept=".json" onchange="restore(this.files[0])"></label>'+btn('Статистика CSV','download(true)'))));form()}
+function settings(){view('<h2>Настройки</h2>'+panel(selector())+panel(['voice','auto'].map((k,i)=>'<label>'+['Местный русский голос','Автоповышение после 5 верных ответов'][i]+'<input type="checkbox" '+(db[k]?'checked':'')+' onchange="db.'+k+'=this.checked;save()"></label>').join('')+'<small>'+(voice()?esc(voice().name):'Русский голос не найден. Читает взрослый.')+'</small><label>Устойчивый результат из 10<select onchange="db.up=+this.value+6;save()">'+options([6,7,8,9,10],db.up-6)+'</select></label>')+(testing?panel('Настройки теста действуют до выхода.'):panel('<h3>Данные на этом устройстве</h3>'+stack(btn('Скачать копию JSON','download(false)')+'<label class="file">Загрузить JSON<input hidden type="file" accept=".json" onchange="restore(this.files[0])"></label>'+btn('Статистика CSV','download(true)')))));form()}
 function control(){view('<h2>Контрольное занятие</h2><p>Сохраните параметры после пробного занятия. Повторов и подсказок нет.</p>'+stack(db.plans.map((x,i)=>btn(esc(x.name)+' · '+x.ids.length,'startControl('+i+')')).join(''))+panel(selector()+'<label>Попыток<input id="count" type="number" min="1" max="30" value="5"></label>'+stack(primary('Сохранить набор','addPlan()'))));form()}
 function addPlan(){if(selected===4&&db.prefs[4].mode===3)return alert("Для контроля выберите измерительный режим слогов.");let name=prompt('Название набора',titles[selected]+' · '+db.prefs[selected].n);if(!name)return;db.plans.push({name,ids:Array(Math.min(30,Math.max(1,Math.floor(+document.querySelector('#count').value)))).fill(selected),prefs:clone(db.prefs)});save();control()}
 function startControl(i){let x=db.plans[i];begin(x.ids,'control',x.prefs)}
@@ -191,7 +215,7 @@ const date=x=>new Date(x.date).toLocaleDateString('ru-RU')
 let period=3,ctrl=0,which=0
 function describe(x){let v=x.p;return 'Объём '+v.n+' · '+(x.t<7?'показ '+v.show+' с · интервал '+v.gap+' с · пауза '+v.delay+' с · ':'')+(['вместе|по очереди','односложные|двусложные|смешанные','','','на слух|накопление|исчезновение|обучение','исчезло|появилось|замена|перестановка'][x.t]?.split('|')[v.mode]||'')+(x.t===6?grids[v.grid].join('×'):'')+(manualType(x.t)?x.audio?' · голос':' · взрослый':'')+(x.t===0?' · лишних '+v.extra:'')}
 const manualType=i=>i>=1&&i<=4
-function stats(){
+function stats(){if(testing)return view(panel('Тестовые ответы не попадают в статистику. Чтобы посмотреть результаты ребёнка, выйдите из теста.'))
 let since=new Date();since.setHours(0,0,0,0);since.setDate(since.getDate()-[6,29,89,99999][period])
 let all=db.log.filter(x=>x.t===selected&&+x.control===ctrl&&new Date(x.date)>=since&&!x.skip),keys=unique(all.map(sig).reverse());if(!keys[which])which=0
 let list=all.filter(x=>sig(x)===keys[which]),a=list.filter(independent),pct=(arr,k)=>arr.length?Math.round(arr.filter(k).length*100/arr.length)+'%':'—',avg=k=>a.length?(a.reduce((s,x)=>s+x[k],0)/a.length).toFixed(2):'—'
@@ -202,7 +226,7 @@ if(list.length)body+=panel('<b>Без помощи · '+a.length+' из '+list.l
 else body=panel('Пока нет попыток за этот период.')
 view('<h2>Мои результаты</h2>'+stack(pickFilter('selected',titles,selected)+pickFilter('ctrl',['Тренировка','Контроль'],ctrl)+pickFilter('period',['Неделя','30 дней','90 дней','Всё время'],period)+(keys.length?pickFilter('which',keys.map((k,i)=>(i+1)+'. '+describe(all.find(x=>sig(x)===k))),which):''))+body+primary('Добавить наблюдение','observe()')+db.notes.slice().reverse().map(x=>panel(date(x)+' · '+esc(x.text))).join(''))}
 function observe(){let text=prompt('Что получилось в повседневной жизни?');if(text){db.notes.push({date:new Date().toISOString(),text});save();stats()}}
-function download(csv){
+function download(csv){if(testing)return
 let rows=[['Дата','Упражнение','Контроль','Параметры','Задание','Верно','Ответ','Вспомнила','Позиции','Полностью','Повторы','Подсказка','Пропуск','Заметка','Самостоятельно'],...db.log.map(x=>[x.date,titles[x.t],x.control,JSON.stringify(x.p),JSON.stringify(x.g),x.g.a,JSON.stringify(x.answer),x.hit,x.pos,x.ok,x.replays,x.hint,x.skip,x.note,independent(x)])]
 let data=csv?'\ufeff'+rows.map(row=>row.map(v=>'"'+String(v??'').replace(/^[=+@-]/,"'$&").replaceAll('"','""')+'"').join(';')).join('\r\n'):JSON.stringify(db)
 let el=document.createElement('a');el.href=URL.createObjectURL(new Blob([data],{type:csv?'text/csv;charset=utf-8':'application/json'}));el.download='millimeters-'+Date.now()+(csv?'.csv':'.json');el.click();setTimeout(()=>URL.revokeObjectURL(el.href),5000)}
@@ -210,7 +234,7 @@ function validatePrefs(ps){if(!Array.isArray(ps)||ps.length!==16)throw Error()
 ps.forEach((v,i)=>{for(let [k,d] of Object.entries(defaults(i))){if(typeof d!==typeof v[k]||typeof d==='number'&&!(v[k]>=0&&v[k]<=30))throw Error()}
 if(![v.mode,v.grid,v.n,v.changes,v.pool,v.extra].every(Number.isInteger)||v.grid>4||v.mode>3||v.pool<1||v.pool>11||!Array.isArray(v.items)||!v.items.every(j=>Number.isInteger(j)&&props[j]))throw Error()
 let [l,u]=limits(i,v);if(v.n<l||v.n>u||i===5&&v.changes>(v.mode===3?v.n/2:v.n))throw Error()})}
-async function restore(file){if(!file)return;try{let data=JSON.parse(await file.text());validatePrefs(data.prefs)
+async function restore(file){if(!file||testing)return;try{let data=JSON.parse(await file.text());if(testing)return;validatePrefs(data.prefs)
 if(!Number.isInteger(data.up)||!Number.isInteger(data.down)||!Array.isArray(data.notes)||!Array.isArray(data.log))throw Error()
 for(let x of [...data.plans,...(data.daily?[data.daily]:[])]){validatePrefs(x.prefs);if(!Array.isArray(x.ids)||!x.ids.every(i=>Number.isInteger(i)&&titles[i]))throw Error()}
 for(let x of data.log){if(!Number.isInteger(x.pos)&&!x.skip||!Number.isInteger(x.t)||!titles[x.t]||!Array.isArray(x.answer)||!Array.isArray(x.g.a))throw Error();let ps=data.prefs.slice();ps[x.t]=x.p;validatePrefs(ps)}
