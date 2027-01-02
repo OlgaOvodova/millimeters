@@ -93,6 +93,18 @@ function tileRow(n,role=''){
 const paired=x=>/^(🍎🦷|🔪🥕|([●★▲■🔴🔵🟢🟡])\2)$/u.test(x)?' pair':''
 const tile=x=>'<span class="tile'+paired(x)+'">'+face(x)+'</span>',tiles=a=>tileRow(a.length,'sample')+a.map(tile).join('')+'</div>'
 function grid(show){return '<div class="grid" style="grid-template-columns:repeat('+grids[p.grid][1]+',1fr)">'+g.o.map(i=>btn((show?g.a:ans).includes(i)?'●':'',show?'void 0':'choose('+i+')','cell '+((show?g.a:ans).includes(i)?'sel':''))).join('')+'</div>'}
+function giveColor(row,col){
+ const color=g.o[col]
+ ans[row]=ans[row]===color?null:color
+ answer()
+}
+function colorRows(){
+ const repeated=ans.some((x,i)=>x&&ans.indexOf(x)!==i)
+ return '<div class="colorRows" style="--count:'+g.o.length+'">'+g.b.map((animal,i)=>
+ '<div class="colorRow"><div class="recipient">'+animal+'<span>'+(ans[i]||'？')+'</span></div>'+
+ g.o.map((color,j)=>btn(color,'giveColor('+i+','+j+')','paint'+(ans[i]===color?' picked':''))).join('')+'</div>').join('')+'</div>'+
+ (repeated?'<small>У каждого должен быть свой цвет. Выбери другой цвет в одной из строк.</small>':'')
+}
 function table(){return '<div class="grid match" style="--cols:'+(p.n+1)+';grid-template-columns:repeat('+(p.n+1)+',1fr)"><span></span>'+g.o.map(x=>'<span class="cell">'+x+'</span>').join('')+g.b.map((x,i)=>'<span class="cell">'+x+'</span>'+g.o.map((y,j)=>btn(marks[i+'-'+j]||'','mark('+i+','+j+')','cell '+(marks[i+'-'+j]==='✓'?'sel':''))).join('')).join('')+'</div>'}
 function mark(i,j){
  const k=i+'-'+j
@@ -106,7 +118,7 @@ function mark(i,j){
  answer()
 }
 function tableReady(){
- return ans.length===g.b.length&&ans.every(Boolean)&&new Set(ans).size===g.b.length
+ return ans.length===g.b.length&&g.b.every((_,i)=>Boolean(ans[i]))&&new Set(ans).size===g.b.length
 }
 function choose(i){let x=g.o[i],k=ans.indexOf(x);
 if(t===0&&(!p.repeat&&k>=0)){ans.splice(k,1);answer();return}
@@ -129,11 +141,12 @@ function answer(){
 let {a,b,o,q,h,kind}=g,tab=kind==='table',html=promptText()?'<h3>'+promptText()+'</h3>':''
 if(t===10&&db.voice)html+='<div id="voiceStatus" class="muted" role="status"></div>'+btn('🔊 Повторить условие','readRule()','plain')
 if(t>=7&&t!==10&&!task.control&&task.hint===1)html+='<p>🔊 '+q+'</p>'
-let info=tab?h.join('　'):t===12?'<div class="grid matrix" style="--cols:'+p.n+';grid-template-columns:repeat('+p.n+',1fr)">'+b.map(x=>'<span class="cell">'+x+'</span>').join('')+'</div>':t===11?tiles(b.slice(0,3))+tiles(b.slice(4)):t===7?b.map(x=>'<div>'+x+'</div>').join('')+'<hr>'+h:t===9?tiles([...b,'?']):t===14?'':h
+let info=t===8?h.map(x=>'<span style="display:inline-block">'+x+'</span>').join(' '):tab?h.join('　'):t===12?'<div class="grid matrix" style="--cols:'+p.n+';grid-template-columns:repeat('+p.n+',1fr)">'+b.map(x=>'<span class="cell">'+x+'</span>').join('')+'</div>':t===11?tiles(b.slice(0,3))+tiles(b.slice(4)):t===7?b.map(x=>'<div>'+x+'</div>').join('')+'<hr>'+h:t===9?tiles([...b,'?']):t===14?'':h
 if(info)html+='<div class="panel big clue '+(task.hint>=2?'lit':'')+'">'+info+'</div>'
 if(task.hint>=2)html+='<p>'+['Сравни цвета внизу и наверху','Посмотри на первую пару','Сравни начало и конец узора',['Смотри только на цвет','Смотри только на форму','Сравни цвет и форму','Ищи другие цвета','Проверь и цвет, и форму'][p.n-1],'Посмотри на первую стрелку','Сравни строку и столбец','Начни со знака равенства',h,'Подумай, для чего нужен каждый предмет'][t-7]+'</p>'
 if(task.hint===3)html+='<div class="big">💡 '+(tab?b[0]+' → ':'')+face(a[0])+'</div>'
 if(kind==='grid')html+=grid(false)
+else if(t===8)html+=colorRows()
 else if(tab)html+=table()+'<small>Поставь по одной ✓ в каждой строке и каждом столбце.</small>'
 else{
 if(t===0&&!task.following)html+='<small>Нажми на картинку в ответе, чтобы убрать её.</small>'

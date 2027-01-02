@@ -131,6 +131,14 @@ db.prefs[0].n=2
 for(const id of [8,13]){
  begin([id])
  g={kind:'table',b:['🐎','🐴'],o:['🔴','🔵'],a:['🔴','🔵'],q:'Раздай',h:['🐎 = 🔴','🐴 = 🔵']}
+ if(id===8){
+  giveColor(1,0);assert(!tableReady());giveColor(0,1)
+  assert(tableReady());assert(!score(g,ans).ok);assert.equal(score(g,ans).pos,0)
+  giveColor(0,0);assert(!tableReady());assert.equal(ans[1],'🔴')
+  giveColor(1,1);assert(tableReady());assert.equal(ans.join(''),'🔴🔵')
+  assert(main.innerHTML.includes('🐎<span>🔴'));assert(main.innerHTML.includes('🐴<span>🔵'))
+  finish(false);let savedPair=db.log.pop();assert(savedPair.ok);assert.equal(savedPair.answer.join(''),'🔴🔵');home();continue
+ }
  mark(0,0);mark(1,0);assert.equal(marks['0-0'],'✓');assert.equal(marks['1-0'],'✓');assert(!tableReady())
  mark(1,1);assert.equal(marks['1-0'],'✓');assert(!tableReady())
  mark(1,0);assert(tableReady());assert(score(g,ans).ok)
